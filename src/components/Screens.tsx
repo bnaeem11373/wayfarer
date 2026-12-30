@@ -7,39 +7,11 @@ import { downloadFile } from '../lib/download';
 import { feedback } from '../lib/feedback';
 import { Avatar } from './ProfileView';
 import { BlockedPage, DeleteAccountPage, LegalPage } from './SettingsPages';
-import { appIconDataUrl, exportIconPng, installAppIcon, ICON_BG } from '../lib/appIcon';
+import { appIconDataUrl, exportIconPng } from '../lib/appIcon';
 import { PALESTINE_SOURCE } from '../lib/palestine';
+import { Splash } from './SplashScene';
 
-export function Splash({ onDone }: { onDone: () => void }) {
-  useEffect(() => { installAppIcon(); const id = setTimeout(onDone, 1400); return () => clearTimeout(id); }, [onDone]);
-  return (
-    <div onClick={onDone} style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: ICON_BG, gap: 22, cursor: 'pointer', position: 'relative' }}>
-      <style>{`
-        .wf-logo{animation:wfPop .9s cubic-bezier(.2,.9,.3,1.3) both}
-        .wf-meridian{transform-origin:50px 50px;animation:wfSpin 2.4s ease-in-out infinite}
-        .wf-path{stroke-dasharray:120;stroke-dashoffset:120;animation:wfDraw 1.2s .5s ease-out forwards}
-        .wf-pin{opacity:0;transform-origin:76px 34px;animation:wfPin .4s 1.6s ease-out forwards}
-        .wf-word{opacity:0;animation:wfUp .6s 1.1s ease-out forwards}
-        @keyframes wfPop{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
-        @keyframes wfSpin{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
-        @keyframes wfDraw{to{stroke-dashoffset:0}}
-        @keyframes wfPin{from{opacity:0;transform:scale(0)}to{opacity:1;transform:scale(1)}}
-        @keyframes wfUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-      `}</style>
-      <div className="wf-logo" style={{ width: 132, height: 132, borderRadius: 30, overflow: 'hidden', boxShadow: '0 0 60px #7C5CFF66, 0 20px 40px rgba(0,0,0,.45)' }}>
-        <img src={appIconDataUrl(264, false)} alt="Wayfarer" width={132} height={132} style={{ display: 'block' }} />
-      </div>
-      <div className="wf-word" style={{ textAlign: 'center' }}>
-        <div style={{ fontFamily: SERIF, fontSize: 36, color: '#F2F5FF', fontWeight: 800, letterSpacing: '-0.02em' }}>Wayfarer</div>
-        <div style={{ fontSize: 14, color: '#A9B3D6', marginTop: 4 }}>Every place you've been. Every place you'll go.</div>
-      </div>
-      <div className="wf-word" style={{ position: 'absolute', bottom: 40, width: 120, height: 4, borderRadius: 2, background: '#26305A', overflow: 'hidden' }}>
-        <div style={{ height: '100%', width: '100%', background: 'linear-gradient(90deg,#22E3B5,#7C5CFF)', transformOrigin: 'left', animation: 'wfLoad 1.3s ease-out forwards' }} />
-      </div>
-      <style>{`@keyframes wfLoad{from{transform:scaleX(0)}to{transform:scaleX(1)}}`}</style>
-    </div>
-  );
-}
+export { Splash };
 void Logo;
 
 export function Auth() {

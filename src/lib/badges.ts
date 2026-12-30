@@ -4,6 +4,7 @@ import { LANDMARKS, landmarkById } from './landmarks';
 export interface GameResult { g: 'mystery' | 'pin'; mode?: 'outline' | 'flag' | 'capital' | 'landmark'; vs: string; me: number; them: number; rounds: number; at: number }
 export const GAMES_KEY = 'wayfarer.games';
 export const loadGames = (): GameResult[] => { try { return JSON.parse(localStorage.getItem(GAMES_KEY) ?? '[]'); } catch { return []; } };
+const dailyBest = (): number => { try { return JSON.parse(localStorage.getItem('wayfarer.daily') ?? '{}').best ?? 0; } catch { return 0; } };
 
 export type BadgeGroup = 'Travel' | 'Regions' | 'Landmarks' | 'Games' | 'Social';
 export interface Badge { id: string; name: string; desc: string; group: BadgeGroup; cur: number; goal: number }
@@ -66,6 +67,7 @@ export function badges(s: State, games: GameResult[] = loadGames()): Badge[] {
     { id: 'capital-pro', name: 'Capital pro', desc: 'Win 3 Capital games', group: 'Games', cur: capWins, goal: 3 },
     { id: 'sharpshooter', name: 'Sharpshooter', desc: 'Win 3 Pin Drop duels', group: 'Games', cur: pinWins, goal: 3 },
     { id: 'tour-guide', name: 'Tour guide', desc: 'Win 3 Landmark games', group: 'Games', cur: lmWins, goal: 3 },
+    { id: 'daily-week', name: 'Regular', desc: 'Keep a 7-day daily streak', group: 'Games', cur: dailyBest(), goal: 7 },
     { id: 'social', name: 'Social', desc: 'Add 3 friends', group: 'Social', cur: s.friends.length, goal: 3 },
     { id: 'rivals', name: 'Rivalries', desc: 'Play 3 different opponents', group: 'Social', cur: rivals, goal: 3 },
     { id: 'climber', name: 'Climber', desc: 'Pass 2 friends on the leaderboard', group: 'Social', cur: passed, goal: 2 },

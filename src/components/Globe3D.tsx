@@ -15,6 +15,16 @@ const RAD = Math.PI / 180;
 type Ring = [number, number][];
 interface Country { key: string; name: string; rings: Ring[]; area: number; c: { lon: number; lat: number } }
 
+/** Where the sun is overhead right now, so the night shade stays on the dark side. */
+function sunNow() {
+  const d = new Date();
+  const day = (d.getTime() - Date.UTC(d.getUTCFullYear(), 0, 0)) / 86400000;
+  const lat = -23.44 * Math.cos(((360 / 365) * (day + 10)) * RAD);
+  let lon = 180 - (d.getUTCHours() + d.getUTCMinutes() / 60) * 15;
+  lon = ((lon + 540) % 360) - 180;
+  return { lon, lat };
+}
+
 let COUNTRIES: Country[] | null = null;
 function loadCountries(): Country[] {
   if (COUNTRIES) return COUNTRIES;
@@ -65,6 +75,13 @@ export function Globe3D({ t, colorOf, onPick, onPin, pins, showPins, paused, con
     const scaleNow = () => { const r = box.getBoundingClientRect(); return box.offsetWidth ? r.width / box.offsetWidth : 1; };
     const paths = new Map<string, Path2D>();
     let pinSpots: { id: string; x: number; y: number }[] = [];
+    let stars: { x: number; y: number; r: number; a: number }[] = [];
+    const makeStars = () => {
+      let s = 12345;
+      const rnd = () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; };
+      const n = Math.min(90, Math.max(28, Math.round((W * H) / 8500)));
+      stars = Array.from({ length: n }, () => ({ x: rnd() * W, y: rnd() * H, r: 0.4 + rnd() * 1.15, a: 0.22 + rnd() * 0.6 }));
+    };
 
     const resize = () => {
       // offsetWidth/Height are layout sizes, so the shrunk phone frame in the preview doesn't affect them
@@ -73,6 +90,7 @@ export function Globe3D({ t, colorOf, onPick, onPin, pins, showPins, paused, con
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       canvas.style.width = `${W}px`; canvas.style.height = `${H}px`;
       baseR = Math.max(10, Math.min(W, H) / 2 - 14); R = baseR * zoom; cx = W / 2; cy = H / 2;
+      makeStars();
       dirty.current = true;
     };
     const ro = new ResizeObserver(resize); ro.observe(box); resize();
@@ -88,12 +106,27 @@ export function Globe3D({ t, colorOf, onPick, onPin, pins, showPins, paused, con
       if (cosc < 0) { const l = Math.hypot(x, y) || 1; x /= l; y /= l; }
       return [cx + R * x, cy - R * y, cosc >= 0];
     };
+    const projOpen = (lon: number, lat: number): [number, number] => {
+      const φ = lat * RAD, dλ = (lon - lon0) * RAD;
+      const cφ = Math.cos(φ), sφ = Math.sin(φ), cdλ = Math.cos(dλ);
+      const x = cφ * Math.sin(dλ), y = cφ0 * sφ - sφ0 * cφ * cdλ;
+      return [cx + R * x, cy - R * y];
+    };
 
     const draw = () => {
       const { t: th, colorOf: col, pins: ps, showPins: sp } = live.current;
       sφ0 = Math.sin(lat0 * RAD); cφ0 = Math.cos(lat0 * RAD);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
+
+      if (th.dark) {
+        ctx.fillStyle = '#F4F7FF';
+        for (const s of stars) {
+          ctx.globalAlpha = s.a;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
 
       // Glow + ocean disk
       ctx.save();
@@ -145,6 +178,16 @@ export function Globe3D({ t, colorOf, onPick, onPin, pins, showPins, paused, con
         ctx.fillStyle = col(c.key); ctx.fill(p); ctx.stroke(p);
         paths.set(c.key, p);
       }
+
+      // Night shade follows the real sun, so spinning the globe moves you into daylight
+      const sun = sunNow();
+      const [sx, sy] = projOpen(sun.lon, sun.lat);
+      const night = ctx.createRadialGradient(sx, sy, R * 0.2, sx, sy, R * 1.45);
+      night.addColorStop(0, 'rgba(255,255,255,0.07)');
+      night.addColorStop(0.42, 'rgba(0,0,0,0)');
+      night.addColorStop(1, th.dark ? 'rgba(0,0,0,0.5)' : 'rgba(8,16,32,0.16)');
+      ctx.fillStyle = night;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill();
 
       // Shading on the edge for depth
       ctx.strokeStyle = `${th.ink}22`; ctx.lineWidth = 1;

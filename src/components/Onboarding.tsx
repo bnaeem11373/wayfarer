@@ -16,7 +16,7 @@ const STEPS: { title: string; body: string; art: (t: Theme) => ReactNode }[] = [
   },
   {
     title: 'Challenge friends',
-    body: 'Play Mystery Country and Pin Drop Duel from the Friends tab. Timed turns and hidden answers keep it fair, and your head-to-head record is tracked.',
+    body: 'Open Games for today\'s challenge, plus Mystery Country and Pin Drop. One question a day keeps a streak.',
     art: t => (
       <svg width="150" height="150" viewBox="0 0 100 100" aria-hidden>
         <rect x="14" y="22" width="32" height="56" rx="7" fill={t.surface} stroke={t.accent} strokeWidth="2.5" />
@@ -28,7 +28,7 @@ const STEPS: { title: string; body: string; art: (t: Theme) => ReactNode }[] = [
   },
   {
     title: 'Earn badges, see your stats',
-    body: 'Unlock achievements for travel, regions and wins. Check Home for your stats and your shareable year in review.',
+    body: 'Unlock achievements for travel, regions and wins. Check Me for your stats and your shareable year in review.',
     art: t => (
       <svg width="150" height="150" viewBox="0 0 100 100" aria-hidden>
         <circle cx="50" cy="44" r="24" fill={t.visited} />

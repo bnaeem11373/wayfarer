@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useStore, setState, themeOf, SERIF, type Theme } from '../../lib/store';
 import type { AnswerStyle, GameOptions, MysteryMode } from '../../lib/backend';
 import { GAMES_KEY, loadGames, type GameResult } from '../../lib/badges';
+import { DAILY_LABEL, dailyStatus, settleDaily } from '../../lib/daily';
 import { CelebrationCard } from '../Celebrations';
 import { MysteryCountry } from './MysteryCountry';
 import { PinDropDuel } from './PinDropDuel';
+import { DailyChallenge } from './DailyChallenge';
 
 type G = 'mystery' | 'pin';
 type Result = GameResult;
@@ -22,6 +24,8 @@ export function GamesPanel({ initialOpp }: { initialOpp?: string } = {}) {
   const [style, setStyle] = useState<AnswerStyle>('choice');
   const [rounds, setRounds] = useState<5 | 10>(5);
   const [history, setHistory] = useState<Result[]>(load);
+  const [dailyOn, setDailyOn] = useState(false);
+  const [dailyTick, setDailyTick] = useState(0);
   const names: [string, string] = [me, opp];
   const opts: GameOptions = { rounds, mode, style };
 
@@ -32,7 +36,10 @@ export function GamesPanel({ initialOpp }: { initialOpp?: string } = {}) {
     if (sc[0] > sc[1]) setWin({ title: 'Victory', name: `You beat ${opp}`, desc: `${sc[0].toLocaleString('en')} to ${sc[1].toLocaleString('en')}` });
   };
 
+  useEffect(() => { if (settleDaily()) setDailyTick(n => n + 1); }, []);
+
   const winCard = win && <CelebrationCard t={t} title={win.title} name={win.name} desc={win.desc} sound="win" onClose={() => setWin(null)} />;
+  if (dailyOn) return <>{winCard}<DailyChallenge t={t} onExit={() => { setDailyOn(false); setDailyTick(n => n + 1); }} /></>;
   if (game === 'mystery') return <>{winCard}<MysteryCountry t={t} names={names} opts={opts} onExit={() => setGame(null)} onFinish={finish('mystery')} /></>;
   if (game === 'pin') return <>{winCard}<PinDropDuel t={t} names={names} opts={opts} onExit={() => setGame(null)} onFinish={finish('pin')} /></>;
 
@@ -81,9 +88,31 @@ export function GamesPanel({ initialOpp }: { initialOpp?: string } = {}) {
       icon: <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 21s-6-5.3-6-11a6 6 0 0 1 12 0c0 5.7-6 11-6 11z" /><circle cx="12" cy="10" r="2.2" /></svg> },
   ];
 
+  const daily = dailyStatus();
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
+    <div className="wf-scroll" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10, overflowY: 'auto' }}>
       {winCard}
+      <button key={dailyTick} onClick={() => { if (!daily.done) setDailyOn(true); }} disabled={daily.done} style={{ display: 'flex', gap: 12, alignItems: 'center', textAlign: 'left', padding: 12, borderRadius: 16, border: `1px solid ${daily.done ? t.line : t.visited}`, background: t.surface, cursor: daily.done ? 'default' : 'pointer', boxShadow: daily.done ? 'none' : `0 0 16px ${t.visited}44` }}>
+        <span style={{ width: 44, height: 44, borderRadius: 13, flexShrink: 0, display: 'grid', placeItems: 'center', background: t.visited, color: t.bg }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></svg>
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontFamily: SERIF, fontSize: 17, fontWeight: 700, color: t.ink }}>Daily challenge</span>
+          <span style={{ display: 'block', fontSize: 12, color: t.muted, marginTop: 2 }}>
+            {daily.done
+              ? `${daily.forfeited ? 'No answer' : daily.correct ? 'Correct' : 'Missed'} · ${daily.answerName} · +${daily.points}`
+              : daily.expired
+                ? 'Time ran out. Tap to close today.'
+                : `${DAILY_LABEL[daily.mode]} · ${daily.seconds}s · one pick`}
+          </span>
+          <span style={{ display: 'block', fontSize: 12, color: t.ink, marginTop: 2 }}>
+            {daily.streak > 0 ? `Streak ${daily.streak} ${daily.streak === 1 ? 'day' : 'days'}` : 'Start a streak today'}
+            {daily.best > 0 ? ` · best ${daily.best}` : ''}
+            {daily.done ? ' · next one tomorrow' : ''}
+          </span>
+        </span>
+      </button>
+
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: t.muted }}>
         Play against (pass the phone)
         <select value={opp} onChange={e => setOpp(e.target.value)} style={{ height: 40, borderRadius: 10, border: `1px solid ${t.line}`, background: t.surface, color: t.ink, padding: '0 10px', fontSize: 15 }}>
