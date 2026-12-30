@@ -18,7 +18,7 @@ Language: English (en).
 */
 import { Shell } from './components/Shell';
 
-document.documentElement.lang = 'en';
+if (typeof document !== 'undefined') document.documentElement.lang = 'en';
 
 export const App = () => <Shell />;
 

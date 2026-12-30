@@ -18,7 +18,7 @@ export function SafetySheet({ t, author, onClose, onReport, onBlock, what = 'pos
     try { await fn(); setDoneText(msg); setStep('done'); feedback('success'); } catch (e) { setErr(errMsg(e)); feedback('wrong'); }
   };
   const row = (label: string, onClick: () => void, danger = false, sub?: string) => (
-    <button onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', border: 0, borderTop: `1px solid ${t.line}`, background: 'transparent', color: danger ? '#FF6B6B' : t.ink, fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
+    <button onClick={onClick} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', border: 0, borderTop: `1px solid ${t.line}`, background: 'transparent', color: danger ? t.danger : t.ink, fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>
       {label}{sub && <span style={{ display: 'block', fontSize: 12, fontWeight: 400, color: t.muted, marginTop: 2 }}>{sub}</span>}
     </button>
   );
@@ -49,7 +49,7 @@ export function SafetySheet({ t, author, onClose, onReport, onBlock, what = 'pos
           <div style={{ padding: '10px 14px 14px', fontSize: 14, color: t.ink, lineHeight: 1.4 }}>{doneText}</div>
           {row('Done', onClose)}
         </>}
-        {err && <div style={{ padding: '6px 14px', fontSize: 12, color: '#FF6B6B' }}>{err}</div>}
+        {err && <div style={{ padding: '6px 14px', fontSize: 12, color: t.danger }}>{err}</div>}
       </div>
     </div>
   );
@@ -143,7 +143,7 @@ export function FeedView() {
             <button key={v} role="tab" aria-selected={scope === v} onClick={() => { setScope(v); setPage(0); feedback('tap'); }} style={{ border: 0, borderRadius: 8, padding: '5px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: scope === v ? t.surface : 'transparent', color: t.ink }}>{l}</button>
           ))}
         </div>
-        <span style={{ flex: 1, textAlign: 'right', fontSize: 12, color: note ? (note.ok ? t.visited : '#FF6B6B') : t.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+        <span style={{ flex: 1, textAlign: 'right', fontSize: 12, color: note ? (note.ok ? t.visited : t.danger) : t.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
           {note?.text ?? (scope === 'friends' ? `${visible.length} from you and friends` : 'Travelers worldwide')}
         </span>
       </div>
@@ -222,7 +222,7 @@ function PostDetail({ t, post, me, onBack, onChange }: { t: Theme; post: FeedPos
           <div style={{ fontSize: 11, color: t.muted }}>{post.author.home ? `${countryName(post.author.home)} · ` : ''}{ago(post.at)}</div>
         </div>
         {post.author.handle === me && (confirm
-          ? <button onClick={() => { void api.feed.remove(post.id).then(onChange).then(onBack); }} style={{ height: 32, padding: '0 12px', borderRadius: 10, border: 0, background: '#FF6B6B', color: '#1A0505', fontWeight: 700, cursor: 'pointer' }}>Delete post</button>
+          ? <button onClick={() => { void api.feed.remove(post.id).then(onChange).then(onBack); }} style={{ height: 32, padding: '0 12px', borderRadius: 10, border: 0, background: t.danger, color: t.dark ? '#1A0505' : '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Delete post</button>
           : <button onClick={() => setConfirm(true)} style={{ height: 32, padding: '0 12px', borderRadius: 10, border: `1px solid ${t.line}`, background: 'transparent', color: t.muted, cursor: 'pointer', fontSize: 13 }}>Delete</button>)}
         {post.author.handle !== me && (
           <button onClick={() => setSheet({ author: post.author })} aria-label={`Options for ${post.author.first}'s post`} style={{ border: 0, background: 'none', color: t.muted, cursor: 'pointer', padding: 6, borderRadius: 8 }}><Dots /></button>
@@ -253,7 +253,7 @@ function PostDetail({ t, post, me, onBack, onChange }: { t: Theme; post: FeedPos
           </div>
         ))}
       </div>
-      <div style={{ minHeight: 16, fontSize: 12, color: note ? (note.ok ? t.visited : '#FF6B6B') : t.muted }}>{note?.text ?? ''}</div>
+      <div style={{ minHeight: 16, fontSize: 12, color: note ? (note.ok ? t.visited : t.danger) : t.muted }}>{note?.text ?? ''}</div>
       <div style={{ display: 'flex', gap: 8 }}>
         <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: t.muted }}>Add a comment
           <input value={text} maxLength={FEED_LIMITS.MAX_COMMENT} onChange={e => { setText(e.target.value); setNote(null); }} onKeyDown={e => { if (e.key === 'Enter' && text.trim()) void send(); }}

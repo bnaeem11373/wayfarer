@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import Highcharts from 'highcharts';
+import Highcharts from '../../lib/highcharts-setup';
 import worldMap from '@highcharts/map-collection/custom/world.topo.json';
 import type { Theme } from '../../lib/store';
 import { featureByKey } from './geo';

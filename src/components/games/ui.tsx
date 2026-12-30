@@ -4,9 +4,9 @@ import { COUNTRIES, SERIF, type Theme } from '../../lib/store';
 export const TimerBar = ({ left, total, t }: { left: number; total: number; t: Theme }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
     <div style={{ flex: 1, height: 6, borderRadius: 3, background: t.line, overflow: 'hidden' }}>
-      <div style={{ width: `${(left / total) * 100}%`, height: '100%', background: left <= 5 ? '#FF6B6B' : t.visited, transition: 'width 1s linear' }} />
+      <div style={{ width: `${(left / total) * 100}%`, height: '100%', background: left <= 5 ? t.danger : t.visited, transition: 'width 1s linear' }} />
     </div>
-    <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 13, fontWeight: 700, color: left <= 5 ? '#FF6B6B' : t.ink, width: 28, textAlign: 'right' }}>{left}s</span>
+    <span style={{ fontVariantNumeric: 'tabular-nums', fontSize: 13, fontWeight: 700, color: left <= 5 ? t.danger : t.ink, width: 28, textAlign: 'right' }}>{left}s</span>
   </div>
 );
 

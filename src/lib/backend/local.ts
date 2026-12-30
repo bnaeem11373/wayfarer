@@ -4,7 +4,6 @@ import { localGames } from './localGames';
 import { localFeed } from './localFeed';
 import { BackendError, type Backend, type User } from './types';
 
-const DEMO = { email: 'demo@wayfarer.app', pw: 'Travel2026!' };
 const handleOf = (n: string) => n.toLowerCase().replace(/[^a-z0-9]/g, '.').slice(0, 20) || 'traveler';
 /** Keep the first time a country was logged; drop it when removed. */
 const stamp = (m: Record<string, number> | undefined, c: string, on: boolean) => {
@@ -37,9 +36,7 @@ export const localBackend: Backend = {
     },
     async signIn(email, password) {
       if (!/^\S+@\S+\.\S+$/.test(email.trim())) throw new BackendError('Enter a valid email address.');
-      if (email.trim().toLowerCase() === 'bilal@admin.com' && password === 'admin1') return login({ name: 'Bilal Naeem', email: 'bilal@admin.com', handle: 'bilal.admin' });
       if (password.length < 6) throw new BackendError('Password must be at least 6 characters.');
-      if (email.toLowerCase() === DEMO.email && password === DEMO.pw) return login({ name: 'Demo Traveler', email: DEMO.email, handle: 'demo.traveler' });
       const nm = email.split('@')[0];
       return login({ name: nm, email, handle: handleOf(nm) });
     },

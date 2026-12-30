@@ -1,5 +1,5 @@
 import './lib/highcharts-setup';
 import { createRoot } from 'react-dom/client';
-import App from '@root/App';
+import App from './App';
 
 createRoot(document.querySelector('#root')!).render(<App />);

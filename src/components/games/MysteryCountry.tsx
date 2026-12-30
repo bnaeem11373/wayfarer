@@ -84,7 +84,7 @@ export function MysteryCountry({ t, names, opts, onExit, onFinish }: { t: Theme;
   };
 
   const title = `Mystery Country · ${MODE_LABEL[opts.mode ?? 'outline']}`;
-  if (!game) return <Wrap t={t} title={title} onExit={onExit}><div style={{ color: err ? '#FF6B6B' : t.muted, fontSize: 14 }}>{err || 'Setting up the game…'}</div></Wrap>;
+  if (!game) return <Wrap t={t} title={title} onExit={onExit}><div style={{ color: err ? t.danger : t.muted, fontSize: 14 }}>{err || 'Setting up the game…'}</div></Wrap>;
 
   if (phase === 'done') {
     const w = scores[0] === scores[1] ? 'It\'s a tie' : `${names[scores[0] > scores[1] ? 0 : 1]} wins`;
@@ -153,7 +153,7 @@ export function MysteryCountry({ t, names, opts, onExit, onFinish }: { t: Theme;
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             {prompt.choices.map(c => {
               const mine = picked?.code === c.code;
-              const bg = mine ? (picked.r.correct ? t.visited : '#FF6B6B') : t.surface;
+              const bg = mine ? (picked.r.correct ? t.visited : t.danger) : t.surface;
               return (
                 <button key={c.code} disabled={!!picked} onClick={() => { setErr(''); void guess(c.code); }}
                   style={{ minHeight: 48, padding: '8px 10px', borderRadius: 12, border: `1.5px solid ${mine ? bg : t.line}`, background: bg, color: mine ? t.bg : t.ink, fontSize: 14, fontWeight: 600, cursor: picked ? 'default' : 'pointer', textAlign: 'center', opacity: picked && !mine ? 0.55 : 1 }}>
@@ -161,7 +161,7 @@ export function MysteryCountry({ t, names, opts, onExit, onFinish }: { t: Theme;
                 </button>
               );
             })}
-            <div style={{ gridColumn: '1 / -1', minHeight: 18, fontSize: 13, textAlign: 'center', color: err ? '#FF6B6B' : picked ? (picked.r.correct ? t.visited : '#FF6B6B') : t.muted }}>
+            <div style={{ gridColumn: '1 / -1', minHeight: 18, fontSize: 13, textAlign: 'center', color: err ? t.danger : picked ? (picked.r.correct ? t.visited : t.danger) : t.muted }}>
               {err || (picked ? (picked.r.correct ? `Correct · +${picked.r.points}` : 'Wrong · +0') : 'Pick one answer')}
             </div>
           </div>
@@ -169,7 +169,7 @@ export function MysteryCountry({ t, names, opts, onExit, onFinish }: { t: Theme;
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minHeight: 92 }}>
             {guesses.slice(-3).map(({ code, r }) => (
               <div key={code} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, color: t.ink }}>
-                <span style={{ width: 8, height: 8, borderRadius: 4, background: r.correct ? t.visited : '#FF6B6B' }} />
+                <span style={{ width: 8, height: 8, borderRadius: 4, background: r.correct ? t.visited : t.danger }} />
                 <span style={{ flex: 1 }}>{countryName(code)}</span>
                 {r.correct ? <b style={{ color: t.visited }}>Correct · +{r.points}</b> : <>
                   <span style={{ color: t.muted, fontVariantNumeric: 'tabular-nums' }}>{r.km.toLocaleString('en')} km</span>
@@ -177,7 +177,7 @@ export function MysteryCountry({ t, names, opts, onExit, onFinish }: { t: Theme;
                 </>}
               </div>
             ))}
-            <div style={{ fontSize: 12, color: err ? '#FF6B6B' : t.muted }}>{err || `${game.maxGuesses - guesses.length} guesses left`}</div>
+            <div style={{ fontSize: 12, color: err ? t.danger : t.muted }}>{err || `${game.maxGuesses - guesses.length} guesses left`}</div>
           </div>
           <CountryPicker t={t} exclude={guesses.map(g => g.code)} onPick={c => { setErr(''); void guess(c); }} disabled={solved || guesses.length >= game.maxGuesses} />
         </>}
@@ -193,7 +193,7 @@ export function MysteryCountry({ t, names, opts, onExit, onFinish }: { t: Theme;
         {reveal.players.map((r, i) => (
           <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: t.ink, gap: 8 }}>
             <span>{names[i]}</span>
-            <span style={{ color: r.solved ? t.visited : r.forfeited ? '#FF6B6B' : t.muted, textAlign: 'right' }}>
+            <span style={{ color: r.solved ? t.visited : r.forfeited ? t.danger : t.muted, textAlign: 'right' }}>
               {r.forfeited ? 'No answer (left or timed out) · +0'
                 : r.solved ? (choice ? `Correct · +${r.points}` : `Solved in ${r.guesses} · +${r.points}`)
                 : choice && r.pick ? `Picked ${countryName(r.pick)} · +0` : 'Not solved · +0'}

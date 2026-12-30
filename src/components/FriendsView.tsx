@@ -13,7 +13,7 @@ export function FriendsView() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [profile, setProfile] = useState<string | null>(null);
   const me = { handle: s.user?.handle ?? 'you', name: `${s.user?.name ?? 'You'} (you)`, visited: s.visited.length, me: true };
-  const board = [...s.friends.map(f => ({ ...f, me: false })), me].sort((a, b) => b.visited - a.visited).slice(0, 6);
+  const board = [...s.friends.map(f => ({ ...f, me: false })), me].sort((a, b) => b.visited - a.visited);
   const open = s.friends.find(f => f.handle === profile);
 
   const add = async () => {
@@ -26,9 +26,9 @@ export function FriendsView() {
   return (
     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, padding: '0 16px', position: 'relative' }}>
       {open && <FriendProfile friend={open} onBack={() => setProfile(null)} />}
-      <Seg<'board' | 'friends' | 'games'> t={t} value={tab} onChange={setTab} items={[['board', 'Leaderboard'], ['games', 'Games'], ['friends', 'Add friends']]} />
+      <Seg<'board' | 'friends' | 'games'> t={t} value={tab} onChange={setTab} items={[['board', 'Leaderboard'], ['games', 'Games'], ['friends', 'Add']]} />
       {tab === 'games' ? <GamesPanel /> : tab === 'board' ? (
-        <div style={{ flex: 1, minHeight: 0, marginTop: 8 }}>
+        <div className="wf-scroll" style={{ flex: 1, minHeight: 0, marginTop: 8, overflowY: 'auto' }}>
           {board.map((f, i) => (
             <button key={f.handle} onClick={() => !f.me && setProfile(f.handle)} disabled={f.me} style={{ width: '100%', textAlign: 'left', font: 'inherit', cursor: f.me ? 'default' : 'pointer', border: 0, display: 'flex', alignItems: 'center', gap: 12, padding: '12px 4px', borderTop: i ? `1px solid ${t.line}` : 'none', background: f.me ? t.surface : 'transparent', borderRadius: f.me ? 10 : 0 }}>
               <span style={{ width: 24, fontFamily: SERIF, fontSize: 20, color: i < 3 ? t.visited : t.muted, fontWeight: 700, textAlign: 'center' }}>{i + 1}</span>
@@ -54,7 +54,7 @@ export function FriendsView() {
             </label>
             <button onClick={add} aria-label="Add friend" style={{ alignSelf: 'flex-end', width: 42, height: 38, borderRadius: 10, border: 0, background: t.accent, color: t.accentInk, cursor: 'pointer', display: 'grid', placeItems: 'center' }}><IconPlus s={20} /></button>
           </div>
-          <div style={{ minHeight: 20, fontSize: 12, marginTop: 6, color: msg ? (msg.ok ? t.ink : '#FF6B6B') : t.muted }}>{msg?.text ?? ''}</div>
+          <div style={{ minHeight: 20, fontSize: 12, marginTop: 6, color: msg ? (msg.ok ? t.ink : t.danger) : t.muted }}>{msg?.text ?? ''}</div>
           <div style={{ fontSize: 12, color: t.muted, margin: '8px 0 4px' }}>Your friends ({s.friends.length})</div>
           <div className="wf-scroll" style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
           {s.friends.map((f, i) => (

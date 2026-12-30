@@ -151,7 +151,7 @@ function TripEditor({ t, code, index, trip, visited, onSaved, onCancel, onDelete
       <div style={{ minHeight: 18, textAlign: 'center', fontSize: 13, color: t.visited, fontWeight: 700 }}>{flash}</div>
       <div style={{ display: 'flex', gap: 8 }}>
         {onDelete && (confirmDel
-          ? <button onClick={onDelete} style={{ flex: 1, height: 46, borderRadius: 14, border: 0, background: '#FF6B6B', color: '#1A0505', fontWeight: 700, cursor: 'pointer' }}>Delete visit</button>
+          ? <button onClick={onDelete} style={{ flex: 1, height: 46, borderRadius: 14, border: 0, background: t.danger, color: t.dark ? '#1A0505' : '#FFFFFF', fontWeight: 700, cursor: 'pointer' }}>Delete visit</button>
           : <button onClick={() => setConfirmDel(true)} style={{ flex: 1, height: 46, borderRadius: 14, border: `1px solid ${t.line}`, background: 'transparent', color: t.ink, fontWeight: 600, cursor: 'pointer' }}>Delete</button>)}
         <button className="wf-glow" onClick={() => { setDraft(trip ?? emptyTrip()); setEdit(true); }} style={{ ...primary(t), flex: 2 }}>Edit visit</button>
       </div>

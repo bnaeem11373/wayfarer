@@ -46,7 +46,7 @@ export function PinDropDuel({ t, names, opts, onExit, onFinish }: { t: Theme; na
     setRound(round + 1); setPlayer(0); setReveal(null); setPhase('cover');
   };
 
-  if (!game) return <Wrap t={t} title="Pin Drop Duel" onExit={onExit}><div style={{ color: err ? '#FF6B6B' : t.muted, fontSize: 14 }}>{err || 'Setting up the game…'}</div></Wrap>;
+  if (!game) return <Wrap t={t} title="Pin Drop Duel" onExit={onExit}><div style={{ color: err ? t.danger : t.muted, fontSize: 14 }}>{err || 'Setting up the game…'}</div></Wrap>;
 
   if (phase === 'done') {
     const w = scores[0] === scores[1] ? 'It\'s a tie' : `${names[scores[0] > scores[1] ? 0 : 1]} wins`;

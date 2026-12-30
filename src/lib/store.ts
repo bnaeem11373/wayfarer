@@ -2,18 +2,25 @@ import { useEffect, useState } from 'react';
 import worldMap from '@highcharts/map-collection/custom/world.topo.json';
 import worldHi from '@highcharts/map-collection/custom/world-highres.topo.json';
 
-export type ThemeId = 'atlas' | 'lagoon' | 'canyon' | 'midnight';
+export type ThemeId = 'rainforest' | 'deepsea' | 'aurora' | 'glacier' | 'lagoon' | 'meadow';
 export interface Theme {
-  id: ThemeId; name: string;
+  id: ThemeId; name: string; dark: boolean;
   bg: string; surface: string; ink: string; muted: string; line: string;
   accent: string; accentInk: string; visited: string; wish: string; land: string; ocean: string;
+  /** Error / destructive color that is readable on this theme. */
+  danger: string;
 }
+/** 3 dark and 3 light nature themes. All text/background pairs meet WCAG AA contrast. */
 export const THEMES: Theme[] = [
-  { id: 'atlas', name: 'Aurora', bg: '#0B1026', surface: '#151C3B', ink: '#F2F5FF', muted: '#A9B3D6', line: '#26305A', accent: '#7C5CFF', accentInk: '#FFFFFF', visited: '#22E3B5', wish: '#FF5FA2', land: '#2A3566', ocean: '#0F1733' },
-  { id: 'lagoon', name: 'Tropic', bg: '#E9FBF8', surface: '#FFFFFF', ink: '#06323A', muted: '#3F6970', line: '#BFEDE6', accent: '#00A88F', accentInk: '#FFFFFF', visited: '#00A88F', wish: '#FF7A45', land: '#CDEDE8', ocean: '#D7F4FF' },
-  { id: 'canyon', name: 'Sunset', bg: '#1E0F1F', surface: '#2D1830', ink: '#FFF1EA', muted: '#D6B2B8', line: '#47284A', accent: '#FF6B3D', accentInk: '#1E0F1F', visited: '#FF6B3D', wish: '#FFC93C', land: '#4A2B4D', ocean: '#26132A' },
-  { id: 'midnight', name: 'Neon', bg: '#05070D', surface: '#10141F', ink: '#EAF6FF', muted: '#9FB0C4', line: '#1E2636', accent: '#00E5FF', accentInk: '#05070D', visited: '#00E5FF', wish: '#C6FF3D', land: '#1C2333', ocean: '#080B14' },
+  { id: 'rainforest', name: 'Rainforest', dark: true, bg: '#0B1A14', surface: '#13271E', ink: '#EAF5EE', muted: '#9DBFAE', line: '#21402F', accent: '#3DDC97', accentInk: '#06150E', visited: '#3DDC97', wish: '#F2B84B', land: '#24402F', ocean: '#0E2019', danger: '#FF7A7A' },
+  { id: 'deepsea', name: 'Deep Sea', dark: true, bg: '#06141F', surface: '#0D2230', ink: '#E6F4FA', muted: '#94B8C8', line: '#1A3A4C', accent: '#22C7E0', accentInk: '#04141C', visited: '#22C7E0', wish: '#FF7F6B', land: '#1C3A4E', ocean: '#081A28', danger: '#FF7A7A' },
+  { id: 'aurora', name: 'Northern Lights', dark: true, bg: '#0A0F1E', surface: '#141A30', ink: '#EEF2FF', muted: '#A3ADCF', line: '#252E52', accent: '#6B5CF0', accentInk: '#FFFFFF', visited: '#4CF0B0', wish: '#F26DD0', land: '#252F55', ocean: '#0D1428', danger: '#FF7A7A' },
+  { id: 'glacier', name: 'Glacier', dark: false, bg: '#EEF6FB', surface: '#FFFFFF', ink: '#0D2A3D', muted: '#4A6478', line: '#CFE2EE', accent: '#156A9C', accentInk: '#FFFFFF', visited: '#156A9C', wish: '#C0392B', land: '#D6E6F0', ocean: '#E2F1FA', danger: '#B42318' },
+  { id: 'lagoon', name: 'Lagoon', dark: false, bg: '#ECF8F5', surface: '#FFFFFF', ink: '#08302C', muted: '#3E6762', line: '#C6E8E1', accent: '#0B7568', accentInk: '#FFFFFF', visited: '#0B7568', wish: '#C0502A', land: '#CFEAE4', ocean: '#DDF4F7', danger: '#B42318' },
+  { id: 'meadow', name: 'Meadow', dark: false, bg: '#F3F6EC', surface: '#FFFFFF', ink: '#1E2B14', muted: '#56634A', line: '#DCE5CC', accent: '#3F6620', accentInk: '#FFFFFF', visited: '#3F6620', wish: '#8546AE', land: '#E0E8D2', ocean: '#E9F1F2', danger: '#B42318' },
 ];
+/** Old saved theme ids map to the closest new one. */
+const OLD_THEMES: Record<string, ThemeId> = { atlas: 'aurora', midnight: 'deepsea', canyon: 'rainforest' };
 
 export interface Country { code: string; name: string; continent: string }
 const BASE: Country[] = [
@@ -45,7 +52,7 @@ export interface Friend { handle: string; name: string; visited: number }
 export interface Trip { cities: string[]; month: string; nights: number | null; rating: number; notes: string }
 export const emptyTrip = (): Trip => ({ cities: [], month: '', nights: null, rating: 0, notes: '' });
 export interface Settings { units: 'km' | 'mi'; sound: boolean; haptics: boolean }
-export interface Profile { avatar: string | null; color: string; home: string; bio: string; pinned: string[] }
+export interface Profile { avatar: string | null; color: string; home: string; bio: string; pinned: string[]; passportCover?: string }
 /** Older saves stored one trip per country; wrap those into a list. */
 function normTrips(tr: any): Record<string, Trip[]> {
   return Object.fromEntries(Object.entries(tr ?? {}).map(([k, v]) => [k, Array.isArray(v) ? v : v ? [v as Trip] : []]));
@@ -73,7 +80,7 @@ export interface State {
 }
 const KEY = 'wayfarer.v1';
 const seed: State = {
-  user: null, theme: 'atlas',
+  user: null, theme: 'aurora',
   visited: ['us','mx','ca','gb','fr','es','it','jp','th','ae','pk','cr'],
   wish: ['is','nz','pe','ma','kr','pt'],
   friends: [
@@ -82,7 +89,7 @@ const seed: State = {
     { handle: 'sam_outbound', name: 'Sam Patel', visited: 9 },
     { handle: 'lena.atlas', name: 'Lena Fischer', visited: 31 },
   ],
-  github: '',
+  github: 'bnaeem11373/wayfarer',
   visitedAt: Object.fromEntries(
     ([['us', 2019, 3], ['mx', 2019, 11], ['ca', 2020, 7], ['gb', 2021, 5], ['fr', 2021, 6], ['es', 2022, 8], ['it', 2022, 9],
       ['jp', 2023, 4], ['th', 2024, 1], ['ae', 2025, 2], ['pk', 2025, 12], ['cr', 2026, 3]] as [string, number, number][])
@@ -110,6 +117,7 @@ let state: State = (() => {
 })();
 state = {
   ...state,
+  theme: (THEMES.some(x => x.id === state.theme) ? state.theme : OLD_THEMES[state.theme as string] ?? 'aurora') as ThemeId,
   trips: normTrips(state.trips),
   settings: { ...seed.settings, ...(state.settings ?? {}) },
   profile: { ...seed.profile, ...(state.profile ?? {}) },

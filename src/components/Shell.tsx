@@ -2,22 +2,25 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { useStore, themeOf, SERIF, SANS } from '../lib/store';
 import { Splash, Auth, SettingsView } from './Screens';
 import { MapView } from './MapView';
-import { HomeView } from './HomeView';
+import { MeView } from './MeView';
+import { QuickAdd } from './QuickAdd';
+import { ShareCard } from './ShareCard';
 import { Onboarding } from './Onboarding';
 import { Celebrations } from './Celebrations';
 import { Avatar } from './ProfileView';
 import { SafeScreen } from './SafeScreen';
 import { NewCountryCelebration } from './NewCountry';
 import { feedback } from '../lib/feedback';
+import { api } from '../lib/backend';
+import { ProfileMenu } from './ProfileMenu';
 import { IconGlobe, IconList, IconUsers, IconTrophy, IconGear } from './Icons';
 
 // Screens that aren't needed at startup load the first time you open them
 const PlacesView = lazy(() => import('./PlacesView').then(m => ({ default: m.PlacesView })));
-const FriendsView = lazy(() => import('./FriendsView').then(m => ({ default: m.FriendsView })));
 const AchievementsView = lazy(() => import('./AchievementsView').then(m => ({ default: m.AchievementsView })));
 const StatsView = lazy(() => import('./StatsView').then(m => ({ default: m.StatsView })));
-const ProfileView = lazy(() => import('./ProfileView').then(m => ({ default: m.ProfileView })));
-const FeedView = lazy(() => import('./FeedView').then(m => ({ default: m.FeedView })));
+const SocialView = lazy(() => import('./SocialView').then(m => ({ default: m.SocialView })));
+const PassportView = lazy(() => import('./passport/PassportView').then(m => ({ default: m.PassportView })));
 
 const IconHome = (p: { s?: number }) => (
   <svg width={p.s ?? 22} height={p.s ?? 22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5" /></svg>
@@ -29,28 +32,34 @@ const IconChart = (p: { s?: number }) => (
   <svg width={p.s ?? 22} height={p.s ?? 22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>
 );
 
-type Tab = 'home' | 'map' | 'places' | 'friends' | 'awards' | 'feed' | 'settings' | 'stats' | 'profile';
+type Tab = 'map' | 'places' | 'social' | 'me' | 'awards' | 'settings' | 'stats' | 'passport';
 const TABS: { id: Tab; label: string; title: string; Icon: (p: { s?: number }) => React.ReactElement }[] = [
-  { id: 'home', label: 'Home', title: 'My profile', Icon: IconHome },
   { id: 'map', label: 'Map', title: 'Your world', Icon: IconGlobe },
   { id: 'places', label: 'Places', title: 'Places', Icon: IconList },
-  { id: 'friends', label: 'Friends', title: 'Friends', Icon: IconUsers },
+  { id: 'social', label: 'Social', title: 'Social', Icon: IconUsers },
+  { id: 'me', label: 'Me', title: 'Me', Icon: IconHome },
   { id: 'awards', label: 'Awards', title: 'Achievements', Icon: IconTrophy },
-  { id: 'feed', label: 'Feed', title: 'World feed', Icon: IconFeed },
   { id: 'settings', label: 'Settings', title: 'Settings', Icon: IconGear },
   { id: 'stats', label: 'Stats', title: 'My travels', Icon: IconChart },
-  { id: 'profile', label: 'Profile', title: 'Edit profile', Icon: IconGear },
+  { id: 'passport', label: 'Passport', title: 'My passport', Icon: IconGear },
 ];
-const NAV: Tab[] = ['map', 'home', 'places', 'friends', 'awards', 'feed'];
+/** 4 main tabs; the + button sits in the middle of the bar. Awards, Stats, Passport open from Me. */
+const NAV: Tab[] = ['map', 'places', 'social', 'me'];
+/** Sub-screens show the main tab they belong to as highlighted. */
+const PARENT: Partial<Record<Tab, Tab>> = { awards: 'me', stats: 'me', passport: 'me', settings: 'me' };
 
 export function Shell() {
   const s = useStore(); const t = themeOf(s.theme);
   const [splash, setSplash] = useState(true);
   const [tab, setTabRaw] = useState<Tab>('map');
   const [hist, setHist] = useState<Tab[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [editMe, setEditMe] = useState(false);
+  const [meKey, setMeKey] = useState(0);
   const setTab = (n: Tab) => { if (n === tab) return; feedback('tap'); setHist(h => [...h, tab]); setTabRaw(n); };
   const back = () => { setHist(h => { const p = h[h.length - 1] ?? 'map'; setTabRaw(p); return h.slice(0, -1); }); };
-  const canBack = tab !== 'map';
+  const canBack = !NAV.includes(tab);
   const [vw, setVw] = useState(window.innerWidth);
   const [vh, setVh] = useState(window.innerHeight);
   useEffect(() => { const f = () => { setVw(window.innerWidth); setVh(window.innerHeight); }; window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
@@ -83,6 +92,7 @@ export function Shell() {
       button{transition:transform .12s ease, box-shadow .2s ease}
       button:active{transform:scale(.96)}
       .wf-glow{box-shadow:0 0 18px ${t.accent}88}
+      .wf-glass{background:${t.surface}E6;border:1px solid ${t.line};backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 8px 24px rgba(0,0,0,.18), inset 0 1px 0 ${t.ink}10}
       .wf-scroll{scrollbar-width:thin;scrollbar-color:${t.line} transparent}
       .wf-scroll::-webkit-scrollbar{width:4px}
       .wf-scroll::-webkit-scrollbar-thumb{background:${t.line};border-radius:2px}
@@ -112,7 +122,9 @@ export function Shell() {
       <>
         {!s.onboarded && <Onboarding t={t} />}
         <Celebrations />
-        <NewCountryCelebration />
+        <NewCountryCelebration onOpenPassport={() => setTab('passport')} />
+        {adding && <QuickAdd onClose={() => setAdding(false)} />}
+        {sharing && <ShareCard onClose={() => setSharing(false)} />}
         <header style={{ padding: '14px 16px 8px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
             {canBack && (
@@ -123,34 +135,42 @@ export function Shell() {
           <h1 className="wf-title" style={{ margin: 0, fontFamily: SERIF, fontSize: 28, fontWeight: 800 }}>{cur.title}</h1>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <button onClick={() => setTab('settings')} aria-label="Settings" style={{ width: 36, height: 36, borderRadius: 12, border: `1px solid ${t.line}`, background: t.surface, color: t.muted, cursor: 'pointer', display: 'grid', placeItems: 'center' }}><IconGear s={18} /></button>
-            <button onClick={() => setTab('home')} aria-label="Your profile" style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', borderRadius: '50%' }}>
-              <Avatar size={36} name={s.user.name} avatar={s.profile.avatar} color={s.profile.color} />
-            </button>
+            <ProfileMenu t={t} name={s.user.name} avatar={s.profile.avatar} color={s.profile.color}
+              onSettings={() => setTab('settings')}
+              onEdit={() => { setEditMe(true); setMeKey(k => k + 1); if (tab !== 'me') setTab('me'); }}
+              onLogout={() => { void api.auth.signOut(); }} />
           </div>
         </header>
-        <main key={tab} className="wf-screen" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
+        <main key={tab === 'me' ? `me-${meKey}` : tab} className="wf-screen" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', position: 'relative' }}>
           <SafeScreen name={cur.title} colors={t}>
             <Suspense fallback={<div style={{ flex: 1, display: 'grid', placeItems: 'center', color: t.muted, fontSize: 14 }}>Loading…</div>}>
-              {tab === 'home' && <HomeView go={setTab} />}
               {tab === 'map' && <MapView />}
               {tab === 'places' && <PlacesView />}
-              {tab === 'friends' && <FriendsView />}
+              {tab === 'social' && <SocialView />}
+              {tab === 'me' && <MeView go={setTab} startEditing={editMe} onEditDone={() => setEditMe(false)} onShare={() => setSharing(true)} />}
               {tab === 'awards' && <AchievementsView />}
-              {tab === 'settings' && <SettingsView go={setTab} />}
+              {tab === 'settings' && <SettingsView go={() => setTab('me')} />}
               {tab === 'stats' && <StatsView />}
-              {tab === 'profile' && <ProfileView />}
-              {tab === 'feed' && <FeedView />}
+              {tab === 'passport' && <PassportView />}
             </Suspense>
           </SafeScreen>
         </main>
-        <nav style={{ display: 'flex', borderTop: `1px solid ${t.line}`, background: t.surface, paddingBottom: 'env(safe-area-inset-bottom)' }}>
-          {TABS.filter(x => NAV.includes(x.id)).map(({ id, label, Icon }) => (
-            <button key={id} onClick={() => setTab(id)} aria-current={tab === id} style={{ flex: 1, minWidth: 0, border: 0, background: 'transparent', padding: '8px 0 10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, cursor: 'pointer', color: tab === id ? t.ink : t.muted, fontSize: 11, fontWeight: tab === id ? 700 : 500 }}>
-              <Icon s={22} />{label}
-              <span style={{ width: 22, height: 3, borderRadius: 2, background: tab === id ? t.visited : 'transparent', boxShadow: tab === id ? `0 0 10px ${t.visited}` : 'none' }} />
-            </button>
-          ))}
+        <nav style={{ position: 'relative', display: 'flex', alignItems: 'stretch', borderTop: `1px solid ${t.line}`, background: t.surface, paddingBottom: 'env(safe-area-inset-bottom)' }}>
+          {TABS.filter(x => NAV.includes(x.id)).flatMap(({ id, label, Icon }, i) => {
+            const on = tab === id || PARENT[tab] === id;
+            const btn = (
+              <button key={id} onClick={() => setTab(id)} aria-current={on} style={{ flex: 1, minWidth: 0, border: 0, background: 'transparent', padding: '9px 0 10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3, cursor: 'pointer', color: on ? t.ink : t.muted, fontSize: 11, fontWeight: on ? 700 : 500 }}>
+                <Icon s={23} />{label}
+                <span style={{ width: 22, height: 3, borderRadius: 2, background: on ? t.visited : 'transparent', boxShadow: on ? `0 0 10px ${t.visited}` : 'none' }} />
+              </button>
+            );
+            // Leave a gap in the middle for the + button
+            return i === 1 ? [btn, <span key="gap" style={{ width: 76, flexShrink: 0 }} />] : [btn];
+          })}
+          <button onClick={() => { setAdding(true); feedback('tap'); }} aria-label="Add a place" className="wf-glow"
+            style={{ position: 'absolute', left: '50%', top: -22, transform: 'translateX(-50%)', width: 62, height: 62, borderRadius: '50%', border: `4px solid ${t.bg}`, background: t.accent, color: t.accentInk, cursor: 'pointer', display: 'grid', placeItems: 'center', boxShadow: `0 8px 24px ${t.accent}99` }}>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden><path d="M12 5v14M5 12h14" /></svg>
+          </button>
         </nav>
       </>
     );

@@ -1,4 +1,4 @@
-import Highcharts from 'highcharts';
+import Highcharts from '../../lib/highcharts-setup';
 import worldMap from '@highcharts/map-collection/custom/world.topo.json';
 import { useEffect, useRef, useState } from 'react';
 import { PALESTINE_FEATURE } from '../../lib/palestine';

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Highcharts from 'highcharts';
+import Highcharts from '../lib/highcharts-setup';
 import worldMap from '@highcharts/map-collection/custom/world.topo.json';
 import worldHi from '@highcharts/map-collection/custom/world-highres.topo.json';
 import { useStore, themeOf, countryName, COUNTRIES, tripsOf, SANS } from '../lib/store';
@@ -39,6 +39,11 @@ export function MapView() {
   const [tripCode, setTripCode] = useState<string | null>(null);
   const [lm, setLm] = useState<string | null>(null);
   const [showLm, setShowLm] = useState(true);
+  const [showVis, setShowVis] = useState(true);
+  const [showWish, setShowWish] = useState(true);
+  // Countries only count as colored when their layer is switched on
+  const isVis = (k: string) => showVis && s.visited.includes(k);
+  const isWish = (k: string) => showWish && !s.visited.includes(k) && s.wish.includes(k);
   const lmObj = lm ? landmarkById(lm) : undefined;
   const landmarkPoints = () => (s.landmarks ?? []).map(id => landmarkById(id)).filter(Boolean)
     .map(l => { const p = LM_POS[l!.id]; return p ? { id: l!.id, name: l!.name, lat: p[0], lon: p[1] } : null; }).filter(Boolean);
@@ -60,7 +65,7 @@ export function MapView() {
     const src: any = mode === '2d' ? worldHi : worldMap;
     const keys: string[] = Object.values(src.objects ?? {}).flatMap((o: any) => o.geometries ?? []).map((g: any) => g.properties?.['hc-key']).filter(Boolean);
     return Array.from(new Set(keys)).map(k => {
-      const vis = s.visited.includes(k), wish = !vis && s.wish.includes(k);
+      const vis = isVis(k), wish = isWish(k);
       return { 'hc-key': k, color: vis ? t.visited : wish ? t.wish : t.land, marked: vis || wish };
     });
   };
@@ -99,7 +104,7 @@ export function MapView() {
         {
           // Palestine (Gaza + West Bank), drawn on top of the base map
           type: 'map', name: 'Palestine', mapData: [PALESTINE_FEATURE], joinBy: 'hc-key', zIndex: 2, cursor: 'pointer',
-          data: [{ 'hc-key': 'ps', color: s.visited.includes('ps') ? t.visited : s.wish.includes('ps') ? t.wish : t.land, marked: s.visited.includes('ps') || s.wish.includes('ps') }],
+          data: [{ 'hc-key': 'ps', color: isVis('ps') ? t.visited : isWish('ps') ? t.wish : t.land, marked: isVis('ps') || isWish('ps') }],
           borderColor: t.bg, borderWidth: 0.6,
           dataLabels: { enabled: false },
           states: { hover: { brightness: 0.12, borderColor: t.ink }, inactive: { opacity: 1 } },
@@ -133,8 +138,8 @@ export function MapView() {
     ser?.setData(buildData() as any, true, false, false);
     chartRef.current?.series.find(x => x.name === 'Labels')?.setData(labelPoints() as any, true, false, false);
     const ps = chartRef.current?.series.find(x => x.name === 'Palestine');
-    ps?.setData([{ 'hc-key': 'ps', color: s.visited.includes('ps') ? t.visited : s.wish.includes('ps') ? t.wish : t.land }] as any, true, false, false);
-  }, [s.visited, s.wish]);
+    ps?.setData([{ 'hc-key': 'ps', color: isVis('ps') ? t.visited : isWish('ps') ? t.wish : t.land }] as any, true, false, false);
+  }, [s.visited, s.wish, showVis, showWish]);
   useEffect(() => {
     const ser = chartRef.current?.series.find(x => x.name === 'Landmarks');
     ser?.setData(landmarkPoints() as any, false, false, false);
@@ -143,7 +148,7 @@ export function MapView() {
   }, [s.landmarks, showLm]);
 
   const globe = useRef<GlobeControl | null>(null);
-  const colorOf = useCallback((k: string) => (s.visited.includes(k) ? t.visited : s.wish.includes(k) ? t.wish : t.land), [s.visited, s.wish, t]);
+  const colorOf = useCallback((k: string) => (isVis(k) ? t.visited : isWish(k) ? t.wish : t.land), [s.visited, s.wish, t, showVis, showWish]);
   const globePins = useMemo(() => (landmarkPoints() as any[]).map(p => ({ id: p.id, lat: p.lat, lon: p.lon })), [s.landmarks]);
 
   const mark = (kind: 'visited' | 'wish' | 'none') => {
@@ -209,11 +214,14 @@ export function MapView() {
               onPick={(k, n) => { feedback('tap'); setLm(null); setPicked({ code: k, name: n }); }}
               onPin={id => { feedback('tap'); setPicked(null); setLm(id); }} />
           : <div ref={ref} style={{ position: 'absolute', inset: 0 }} />}
-        <div style={{ position: 'absolute', left: 16, bottom: 12, display: 'flex', gap: 14, fontSize: 12, color: t.muted, alignItems: 'center' }}>
-          <Legend c={t.visited} l="Traveled" /><Legend c={t.wish} l="Wants to go" />
-          <button onClick={() => setShowLm(v => !v)} aria-pressed={showLm} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: `1px solid ${showLm ? '#FFC93C' : t.line}`, borderRadius: 999, padding: '3px 8px', background: t.surface, color: t.ink, fontSize: 12, cursor: 'pointer' }}>
-            <span style={{ width: 9, height: 9, borderRadius: '50%', background: '#FFC93C', border: '1.5px solid #fff', opacity: showLm ? 1 : 0.4 }} />Landmarks
-          </button>
+        <div style={{ position: 'absolute', left: 12, right: 12, bottom: 12, display: 'flex', alignItems: 'flex-end', gap: 8, zIndex: 3 }}>
+          {/* Stacked so the middle stays clear for the + button */}
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6 }}>
+            <Toggle t={t} c={t.visited} l="Traveled" on={showVis} onClick={() => { feedback('tap'); setShowVis(v => !v); }} />
+            <Toggle t={t} c={t.wish} l="Wants to go" on={showWish} onClick={() => { feedback('tap'); setShowWish(v => !v); }} />
+          </div>
+          <span style={{ flex: 1 }} />
+          <Toggle t={t} c="#FFC93C" l="Landmarks" round on={showLm} onClick={() => { feedback('tap'); setShowLm(v => !v); }} />
         </div>
         {mode === '3d' && (
           <div style={{ position: 'absolute', right: 12, top: 10, display: 'flex', flexDirection: 'column', gap: 6, zIndex: 3 }}>
@@ -225,7 +233,6 @@ export function MapView() {
             </button>
           </div>
         )}
-        {mode === '3d' && <div style={{ position: 'absolute', right: 16, bottom: 12, fontSize: 12, color: t.muted }}>Drag to spin · pinch to zoom</div>}
       </div>
       {lmObj && !picked && (
         <div style={{ margin: '0 12px 8px', padding: 14, background: t.surface, border: '1px solid #FFC93C', borderRadius: 14, display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -260,6 +267,15 @@ export function MapView() {
     </div>
   );
 }
+/** Map layer switch: tap to show or hide that color on the map. */
+const Toggle = ({ t, c, l, on, round, onClick }: { t: any; c: string; l: string; on: boolean; round?: boolean; onClick: () => void }) => (
+  <button onClick={onClick} aria-pressed={on} aria-label={`${on ? 'Hide' : 'Show'} ${l.toLowerCase()} on map`}
+    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 28, padding: '0 10px', borderRadius: 999, cursor: 'pointer', fontSize: 12, fontWeight: 600,
+      border: `1px solid ${on ? c : t.line}`, background: t.surface, color: on ? t.ink : t.muted, transition: 'all 150ms' }}>
+    <span style={{ width: 10, height: 10, borderRadius: round ? '50%' : 3, background: on ? c : 'transparent', border: `1.5px solid ${c}` }} />
+    <span style={{ textDecoration: on ? 'none' : 'line-through' }}>{l}</span>
+  </button>
+);
 const Legend = ({ c, l }: { c: string; l: string }) => (
   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><span style={{ width: 10, height: 10, borderRadius: 3, background: c }} />{l}</span>
 );

@@ -64,7 +64,7 @@ export function FriendProfile({ friend, onBack }: { friend: Friend; onBack: () =
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 12, color: t.muted }}>Head to head</div>
           <div style={{ fontFamily: SERIF, fontSize: 22, fontWeight: 700, color: t.ink, fontVariantNumeric: 'tabular-nums' }}>
-            <span style={{ color: t.visited }}>{w}</span> – <span style={{ color: '#FF6B6B' }}>{l}</span>
+            <span style={{ color: t.visited }}>{w}</span> – <span style={{ color: t.danger }}>{l}</span>
             <span style={{ fontSize: 12, color: t.muted, fontFamily: 'inherit', fontWeight: 400, marginLeft: 8 }}>{games.length} games</span>
           </div>
         </div>
@@ -73,7 +73,7 @@ export function FriendProfile({ friend, onBack }: { friend: Friend; onBack: () =
       <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <span style={{ fontSize: 11, color: t.muted }}>Friend trips are sample data until online accounts are connected.</span>
         {confirmRemove
-          ? <button onClick={() => { void api.friends.remove(friend.handle).then(onBack); }} style={{ flexShrink: 0, border: 0, background: 'none', color: '#FF6B6B', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 0 }}>Tap to confirm</button>
+          ? <button onClick={() => { void api.friends.remove(friend.handle).then(onBack); }} style={{ flexShrink: 0, border: 0, background: 'none', color: t.danger, fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 0 }}>Tap to confirm</button>
           : <button onClick={() => { setConfirmRemove(true); setTimeout(() => setConfirmRemove(false), 4000); }} style={{ flexShrink: 0, border: 0, background: 'none', color: t.muted, fontSize: 12, textDecoration: 'underline', cursor: 'pointer', padding: 0 }}>Remove friend</button>}
       </div>
     </div>

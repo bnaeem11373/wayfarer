@@ -6,6 +6,7 @@ import { api, errMsg } from '../lib/backend';
 import { downloadFile } from '../lib/download';
 import { feedback } from '../lib/feedback';
 import { Avatar } from './ProfileView';
+import { BlockedPage, DeleteAccountPage, LegalPage } from './SettingsPages';
 import { appIconDataUrl, exportIconPng, installAppIcon, ICON_BG } from '../lib/appIcon';
 import { PALESTINE_SOURCE } from '../lib/palestine';
 
@@ -41,8 +42,6 @@ export function Splash({ onDone }: { onDone: () => void }) {
 }
 void Logo;
 
-const DEMO = { email: 'demo@wayfarer.app', pw: 'Travel2026!' };
-
 export function Auth() {
   const s = useStore(); const t = themeOf(s.theme);
   const [mode, setMode] = useState<'login' | 'signup'>('signup');
@@ -67,8 +66,7 @@ export function Auth() {
       {mode === 'signup' && field('Name', name, setName)}
       {field('Email', email, setEmail, 'email')}
       {field('Password', pw, setPw, 'password')}
-      <div style={{ minHeight: 18, fontSize: 12, color: '#FF6B6B' }}>{err}</div>
-      {mode === 'login' && <button onClick={() => { setEmail(DEMO.email); setPw(DEMO.pw); }} style={{ border: 0, background: 'none', color: t.muted, fontSize: 12, cursor: 'pointer', textAlign: 'left', padding: 0 }}>Fill in demo account</button>}
+      <div style={{ minHeight: 18, fontSize: 12, color: t.danger }}>{err}</div>
       <button className="wf-glow" disabled={busy} onClick={submit} style={{ height: 46, opacity: busy ? 0.6 : 1, borderRadius: 12, border: 0, background: t.accent, color: t.accentInk, fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>{mode === 'signup' ? 'Create account' : 'Log in'}</button>
       <div style={{ display: 'flex', gap: 8 }}>
         {['Apple', 'Google'].map(p => (
@@ -80,69 +78,85 @@ export function Auth() {
   );
 }
 
-export function SettingsView({ go }: { go?: (tab: 'profile') => void } = {}) {
+export function SettingsView({ go }: { go?: () => void } = {}) {
   const s = useStore(); const t = themeOf(s.theme);
   const [repo, setRepo] = useState(s.github);
   const [saved, setSaved] = useState(false);
-  const [page, setPage] = useState<'main' | 'privacy' | 'terms' | 'blocked' | 'delete'>('main');
+  type SPage = 'main' | 'look' | 'sound' | 'data' | 'about' | 'privacy' | 'terms' | 'blocked' | 'delete';
+  const [page, setPage] = useState<SPage>('main');
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmOut, setConfirmOut] = useState(false);
   const [msg, setMsg] = useState('');
+  const flash = (m: string) => { setMsg(m); setTimeout(() => setMsg(''), 2500); };
   const set = (patch: Partial<typeof s.settings>) => setState(st => ({ ...st, settings: { ...st.settings, ...patch } }));
   const exportData = async () => {
     const { user, ...rest } = s;
     const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), account: { name: user?.name, handle: user?.handle }, ...rest, games: JSON.parse(localStorage.getItem('wayfarer.games') ?? '[]') }, null, 2)], { type: 'application/json' });
-    try { await downloadFile('wayfarer-data.json', blob); setMsg('Export ready'); } catch (e) { setMsg(e instanceof Error ? e.message : 'Export failed'); }
-    setTimeout(() => setMsg(''), 2500);
+    try { await downloadFile('wayfarer-data.json', blob); flash('Export ready'); } catch (e) { flash(e instanceof Error ? e.message : 'Export failed'); }
   };
-  if (page === 'delete') return <DeleteAccountPage t={t} name={s.user?.name ?? ''} onBack={() => setPage('main')} onExport={() => { void exportData(); }} />;
+  if (page === 'delete') return <DeleteAccountPage t={t} name={s.user?.name ?? ''} onBack={() => setPage('data')} onExport={() => { void exportData(); }} />;
   if (page === 'blocked') return <BlockedPage t={t} onBack={() => setPage('main')} />;
-  if (page !== 'main') return <LegalPage t={t} kind={page} onBack={() => setPage('main')} />;
-  return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '0 16px' }}>
-      <button onClick={() => go?.('profile')} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 10, borderRadius: 14, border: `1px solid ${t.line}`, background: t.surface, cursor: 'pointer', textAlign: 'left' }}>
-        <Avatar size={42} name={s.user?.name ?? 'Traveler'} avatar={s.profile.avatar} color={s.profile.color} />
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'block', fontWeight: 700, color: t.ink, fontSize: 15 }}>{s.user?.name}</span>
-          <span style={{ display: 'block', fontSize: 12, color: t.muted }}>@{s.user?.handle} · View profile</span>
-        </span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={t.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
-      </button>
-      {confirmOut ? (
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button onClick={() => setConfirmOut(false)} style={{ ...ghost(t), flex: 1 }}>Cancel</button>
-          <button onClick={() => { feedback('tap'); void api.auth.signOut(); }} style={{ ...ghost(t), flex: 2, background: '#FF6B6B', color: '#1A0505', border: 0, fontWeight: 700 }}>Log out of {s.user?.name?.split(' ')[0] ?? 'Wayfarer'}</button>
-        </div>
-      ) : (
-        <button onClick={() => setConfirmOut(true)} style={{ ...ghost(t), display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: '#FF6B6B', borderColor: '#FF6B6B66' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" /></svg>
-          Log out
+  if (page === 'privacy' || page === 'terms') return <LegalPage t={t} kind={page} onBack={() => setPage('about')} />;
+
+  const Sub = ({ title, children }: { title: string; children: React.ReactNode }) => (
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 14, padding: '0 16px 12px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <button onClick={() => setPage('main')} aria-label="Back to settings" style={{ width: 32, height: 32, borderRadius: 10, border: `1px solid ${t.line}`, background: t.surface, color: t.ink, cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
-      )}
-      <div>
-        <div style={{ fontSize: 12, color: t.muted, marginBottom: 8 }}>Color theme</div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 8 }}>
-          {THEMES.map(th => (
-            <button key={th.id} onClick={() => setState(st => ({ ...st, theme: th.id }))} style={{ border: `2px solid ${s.theme === th.id ? t.ink : t.line}`, borderRadius: 12, background: th.bg, padding: 8, cursor: 'pointer' }}>
-              <div style={{ display: 'flex', gap: 3, justifyContent: 'center' }}>{[th.ink, th.visited, th.wish].map(c => <span key={c} style={{ width: 12, height: 12, borderRadius: 6, background: c }} />)}</div>
-              <div style={{ fontSize: 12, marginTop: 6, color: th.ink, fontWeight: 600 }}>{th.name}</div>
-            </button>
-          ))}
-        </div>
+        <div style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 800, color: t.ink }}>{title}</div>
       </div>
-      <div style={{ borderTop: `1px solid ${t.line}`, paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <Row t={t} label="Distance units">
-          <div style={{ display: 'flex', background: t.line, borderRadius: 10, padding: 2 }}>
-            {(['km', 'mi'] as const).map(u => <button key={u} onClick={() => set({ units: u })} aria-pressed={s.settings.units === u} style={{ border: 0, borderRadius: 8, padding: '5px 14px', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: s.settings.units === u ? t.surface : 'transparent', color: t.ink }}>{u}</button>)}
+      {children}
+      <div style={{ minHeight: 16, fontSize: 12, color: t.visited, textAlign: 'center' }}>{msg}</div>
+    </div>
+  );
+
+  if (page === 'look') return (
+    <Sub title="Appearance">
+      {([['Dark', true], ['Light', false]] as const).map(([label, dark]) => (
+        <div key={label}>
+          <div style={{ fontSize: 12, color: t.muted, marginBottom: 6 }}>{label}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+            {THEMES.filter(th => th.dark === dark).map(th => {
+              const on = s.theme === th.id;
+              return (
+                <button key={th.id} onClick={() => { setState(st => ({ ...st, theme: th.id })); feedback('tap'); }} aria-pressed={on}
+                  style={{ border: `2px solid ${on ? t.visited : t.line}`, borderRadius: 16, background: th.bg, padding: '12px 6px', cursor: 'pointer', boxShadow: on ? `0 0 16px ${t.visited}66` : 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+                  {/* Mini globe preview in the theme's colors */}
+                  <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden>
+                    <circle cx="22" cy="22" r="20" fill={th.ocean} stroke={th.line} />
+                    <path d="M9 16c4-4 9-3 11 0s6 6 10 3 6-1 7 3" fill="none" stroke={th.visited} strokeWidth="5" strokeLinecap="round" />
+                    <path d="M12 30c3 1 5 4 4 7" fill="none" stroke={th.wish} strokeWidth="4.5" strokeLinecap="round" />
+                    <circle cx="31" cy="30" r="4.5" fill={th.land} />
+                  </svg>
+                  <span style={{ fontSize: 12, color: th.ink, fontWeight: 700, lineHeight: 1.15, textAlign: 'center' }}>{th.name}</span>
+                </button>
+              );
+            })}
           </div>
-        </Row>
-        <Row t={t} label="Sound effects"><Toggle t={t} on={s.settings.sound} onChange={v => { set({ sound: v }); if (v) setTimeout(() => feedback('tap'), 0); }} label="Sound effects" /></Row>
-        <Row t={t} label="Vibration"><Toggle t={t} on={s.settings.haptics} onChange={v => { set({ haptics: v }); if (v) setTimeout(() => feedback('tap'), 0); }} label="Vibration" /></Row>
-        <Row t={t} label="Blocked users">
-          <button onClick={() => setPage('blocked')} style={{ border: 0, background: 'none', color: t.visited, fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: 0 }}>Manage</button>
-        </Row>
-      </div>
-      <div style={{ borderTop: `1px solid ${t.line}`, paddingTop: 10 }}>
+        </div>
+      ))}
+      <Row t={t} label="Distance units">
+        <div style={{ display: 'flex', background: t.line, borderRadius: 10, padding: 2 }}>
+          {(['km', 'mi'] as const).map(u => <button key={u} onClick={() => set({ units: u })} aria-pressed={s.settings.units === u} style={{ border: 0, borderRadius: 8, padding: '6px 16px', fontSize: 13, fontWeight: 700, cursor: 'pointer', background: s.settings.units === u ? t.surface : 'transparent', color: t.ink }}>{u}</button>)}
+        </div>
+      </Row>
+    </Sub>
+  );
+  if (page === 'sound') return (
+    <Sub title="Sound & vibration">
+      <Row t={t} label="Sound effects"><Toggle t={t} on={s.settings.sound} onChange={v => { set({ sound: v }); if (v) setTimeout(() => feedback('tap'), 0); }} label="Sound effects" /></Row>
+      <Row t={t} label="Vibration"><Toggle t={t} on={s.settings.haptics} onChange={v => { set({ haptics: v }); if (v) setTimeout(() => feedback('tap'), 0); }} label="Vibration" /></Row>
+      <div style={{ fontSize: 12, color: t.muted, lineHeight: 1.4 }}>Vibration works on Android now and on iPhone once the app is installed from the App Store.</div>
+    </Sub>
+  );
+  if (page === 'data') return (
+    <Sub title="Your data">
+      <button onClick={() => { void exportData(); }} style={ghost(t)}>Export my data</button>
+      {confirmReset
+        ? <button onClick={() => { resetAll(); setConfirmReset(false); flash('Data reset to the sample set'); }} style={{ ...ghost(t), background: t.danger, color: t.dark ? '#1A0505' : '#FFFFFF', border: 0, fontWeight: 700 }}>Tap again to reset</button>
+        : <button onClick={() => { setConfirmReset(true); setTimeout(() => setConfirmReset(false), 4000); }} style={ghost(t)}>Reset to sample data</button>}
+      <div style={{ borderTop: `1px solid ${t.line}`, paddingTop: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: t.ink, fontWeight: 600, marginBottom: 6, fontSize: 14 }}><IconGithub s={16} /> GitHub repository</div>
         <div style={{ display: 'flex', gap: 8 }}>
           <label style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: t.muted }}>Repo (owner/name)
@@ -154,21 +168,66 @@ export function SettingsView({ go }: { go?: (tab: 'profile') => void } = {}) {
           {saved && repo ? <>Linked. <button onClick={() => window.open(`https://github.com/${repo.trim()}`)} style={{ border: 0, background: 'none', color: t.ink, textDecoration: 'underline', cursor: 'pointer', padding: 0, fontSize: 12 }}>Open on GitHub</button></> : s.github ? `Linked to ${s.github}` : 'Not linked'}
         </div>
       </div>
-      <div style={{ borderTop: `1px solid ${t.line}`, paddingTop: 10, display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-        <button onClick={() => { void exportData(); }} style={ghost(t)}>Export my data</button>
-        {confirmReset
-          ? <button onClick={() => { resetAll(); setConfirmReset(false); setMsg('Data reset to the sample set'); setTimeout(() => setMsg(''), 2500); }} style={{ ...ghost(t), background: '#FF6B6B', color: '#1A0505', border: 0, fontWeight: 700 }}>Tap again to reset</button>
-          : <button onClick={() => { setConfirmReset(true); setTimeout(() => setConfirmReset(false), 4000); }} style={ghost(t)}>Reset data</button>}
-        <button onClick={() => setPage('privacy')} style={ghost(t)}>Privacy policy</button>
-        <button onClick={() => setPage('terms')} style={ghost(t)}>Terms of use</button>
-        <button onClick={() => setPage('delete')} style={{ ...ghost(t), gridColumn: '1 / -1', color: '#FF6B6B', borderColor: '#FF6B6B55' }}>Delete account</button>
+      <button onClick={() => setPage('delete')} style={{ ...ghost(t), marginTop: 'auto', color: t.danger, borderColor: `${t.danger}55` }}>Delete account</button>
+    </Sub>
+  );
+  if (page === 'about') return (
+    <Sub title="About">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <img src={appIconDataUrl(96, true)} alt="" width={48} height={48} />
+        <div><div style={{ fontWeight: 800, color: t.ink, fontSize: 16 }}>Wayfarer 1.0</div><div style={{ fontSize: 12, color: t.muted }}>{api.name}</div></div>
       </div>
-      <div style={{ minHeight: 16, fontSize: 12, color: t.visited, textAlign: 'center' }}>{msg}</div>
-      <div style={{ marginTop: 'auto', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10 }}>
-        <img src={appIconDataUrl(64, true)} alt="" width={28} height={28} />
-        <span style={{ fontSize: 11, color: t.muted, flex: 1 }}>Wayfarer 1.0 · {api.name}<br />Map data: Highcharts Maps; {PALESTINE_SOURCE}<br />
-          <button onClick={() => { void (async () => { try { await downloadFile('wayfarer-icon-1024.png', await exportIconPng(1024)); setMsg('App store icon downloaded'); } catch (e) { setMsg(e instanceof Error ? e.message : 'Download failed'); } setTimeout(() => setMsg(''), 2500); })(); }} style={{ border: 0, background: 'none', padding: 0, color: t.muted, textDecoration: 'underline', cursor: 'pointer', fontSize: 11 }}>Download app icon (1024 px)</button>
+      <button onClick={() => setPage('privacy')} style={ghost(t)}>Privacy policy</button>
+      <button onClick={() => setPage('terms')} style={ghost(t)}>Terms of use</button>
+      <button onClick={() => { void (async () => { try { await downloadFile('wayfarer-icon-1024.png', await exportIconPng(1024)); flash('App store icon downloaded'); } catch (e) { flash(e instanceof Error ? e.message : 'Download failed'); } })(); }} style={ghost(t)}>Download app icon (1024 px)</button>
+      <div style={{ fontSize: 11, color: t.muted, marginTop: 'auto' }}>Map data: Highcharts Maps (Natural Earth). {PALESTINE_SOURCE}.</div>
+    </Sub>
+  );
+
+  // Main list: profile, then grouped sections, Log out at the bottom
+  const item = (key: SPage, title: string, sub: string, icon: React.ReactNode) => (
+    <button key={key} onClick={() => { setPage(key); feedback('tap'); }} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', border: 0, borderTop: `1px solid ${t.line}`, background: 'transparent', cursor: 'pointer', textAlign: 'left', width: '100%' }}>
+      <span style={{ width: 34, height: 34, borderRadius: 10, background: `${t.accent}33`, color: t.ink, display: 'grid', placeItems: 'center', flexShrink: 0 }}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{icon}</svg>
+      </span>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: 'block', fontSize: 15, fontWeight: 700, color: t.ink }}>{title}</span>
+        <span style={{ display: 'block', fontSize: 12, color: t.muted }}>{sub}</span>
+      </span>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={t.muted} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M9 5l7 7-7 7" /></svg>
+    </button>
+  );
+  const theme = THEMES.find(x => x.id === s.theme)?.name ?? '';
+  return (
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 14, padding: '0 16px 12px' }}>
+      <button onClick={() => go?.()} className="wf-glass" style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 12, borderRadius: 18, cursor: 'pointer', textAlign: 'left' }}>
+        <Avatar size={46} name={s.user?.name ?? 'Traveler'} avatar={s.profile.avatar} color={s.profile.color} />
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <span style={{ display: 'block', fontWeight: 800, color: t.ink, fontSize: 16 }}>{s.user?.name}</span>
+          <span style={{ display: 'block', fontSize: 12, color: t.muted }}>@{s.user?.handle} · Edit on your Me page</span>
         </span>
+      </button>
+      <div className="wf-glass" style={{ borderRadius: 18, overflow: 'hidden' }}>
+        <div style={{ marginTop: -1 }}>
+          {item('look', 'Appearance', `${theme} theme · ${s.settings.units}`, <><circle cx="12" cy="12" r="8" /><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor" /></>)}
+          {item('sound', 'Sound & vibration', `${s.settings.sound ? 'Sound on' : 'Sound off'} · ${s.settings.haptics ? 'Vibration on' : 'Vibration off'}`, <><path d="M5 10v4h3l4 4V6L8 10z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /></>)}
+          {item('blocked', 'Privacy & blocking', 'Blocked users', <><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>)}
+          {item('data', 'Your data', 'Export, reset, GitHub, delete account', <><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" /></>)}
+          {item('about', 'About', 'Version, privacy policy, terms', <><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></>)}
+        </div>
+      </div>
+      <div style={{ marginTop: 'auto' }}>
+        {confirmOut ? (
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => setConfirmOut(false)} style={{ ...ghost(t), flex: 1 }}>Cancel</button>
+            <button onClick={() => { feedback('tap'); void api.auth.signOut(); }} style={{ ...ghost(t), flex: 2, background: t.danger, color: t.dark ? '#1A0505' : '#FFFFFF', border: 0, fontWeight: 700 }}>Log out of {s.user?.name?.split(' ')[0] ?? 'Wayfarer'}</button>
+          </div>
+        ) : (
+          <button onClick={() => setConfirmOut(true)} style={{ ...ghost(t), width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, color: t.danger, borderColor: `${t.danger}66` }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11" /></svg>
+            Log out
+          </button>
+        )}
       </div>
     </div>
   );
@@ -188,116 +247,4 @@ function Toggle({ t, on, onChange, label }: { t: Theme; on: boolean; onChange: (
   );
 }
 
-const LEGAL = {
-  privacy: {
-    title: 'Privacy policy',
-    body: [
-      ['What we store', 'Your account name and email, the countries, trips, landmarks and badges you log, your friends list, game results and your settings.'],
-      ['Where it lives', 'In this version everything is saved on your device only. When online accounts launch, this data will be stored on our servers so it syncs across your devices and with friends.'],
-      ['What we never do', 'We do not sell your data or show you ads based on it. We do not track your location; you choose what to log.'],
-      ['Your control', 'Export everything from Settings at any time, reset it, or delete your account. Deleting your account permanently removes your profile, trips, badges, game history and feed posts.'],
-      ['Contact', 'Questions about privacy: privacy@wayfarer.app'],
-    ],
-  },
-  terms: {
-    title: 'Terms of use',
-    body: [
-      ['Using Wayfarer', 'Wayfarer is for personal travel tracking and friendly games. Be respectful to other players.'],
-      ['Fair play', 'Do not try to cheat, exploit or tamper with games or scores. We may reset scores or suspend accounts that do.'],
-      ['Community feed', 'No harassment, hate speech, spam or sexual content. Report posts or comments that break these rules, and block anyone you don\'t want to hear from. Reported content is hidden and reviewed; we remove content and suspend accounts that break the rules.'],
-      ['Your content', 'You own the notes and trips you add. You are responsible for what you share with friends.'],
-      ['Accuracy', 'Maps, distances, flags and capitals are provided for fun and may not be exact.'],
-      ['Changes', 'We may update these terms; continuing to use the app means you accept the latest version.'],
-    ],
-  },
-} as const;
-function DeleteAccountPage({ t, name, onBack, onExport }: { t: Theme; name: string; onBack: () => void; onExport: () => void }) {
-  const [typed, setTyped] = useState('');
-  const [err, setErr] = useState('');
-  const ok = typed.trim().toUpperCase() === 'DELETE';
-  const del = async () => {
-    try { await api.auth.deleteAccount(); feedback('tap'); } catch (e) { setErr(errMsg(e)); }
-  };
-  return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '0 16px 12px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <button onClick={onBack} aria-label="Back to settings" style={{ width: 32, height: 32, borderRadius: 10, border: `1px solid ${t.line}`, background: t.surface, color: t.ink, cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
-        </button>
-        <div style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 800, color: t.ink }}>Delete account</div>
-      </div>
-      <div style={{ borderRadius: 16, padding: 14, background: t.surface, border: '1px solid #FF6B6B66', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ fontSize: 15, fontWeight: 700, color: t.ink }}>This permanently deletes {name ? `${name.split(' ')[0]}'s` : 'your'} account.</div>
-        {['Your profile, photo and bio', 'Every country, trip, note and landmark you logged', 'Badges, game history and head-to-head records', 'Your Feed posts, comments and likes', 'Friends, blocks and settings'].map(x => (
-          <div key={x} style={{ display: 'flex', gap: 8, fontSize: 13, color: t.muted }}><span style={{ color: '#FF6B6B' }}>×</span>{x}</div>
-        ))}
-        <div style={{ fontSize: 13, color: t.ink, marginTop: 4 }}>This can't be undone.</div>
-      </div>
-      <button onClick={onExport} style={ghost(t)}>Export my data first</button>
-      <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: t.muted }}>Type DELETE to confirm
-        <input value={typed} onChange={e => { setTyped(e.target.value); setErr(''); }} autoCapitalize="characters" autoComplete="off" style={{ height: 42, borderRadius: 10, border: `1px solid ${ok ? '#FF6B6B' : t.line}`, background: t.surface, color: t.ink, padding: '0 12px', fontSize: 15, letterSpacing: '0.08em' }} />
-      </label>
-      {err && <div style={{ fontSize: 12, color: '#FF6B6B' }}>{err}</div>}
-      <div style={{ marginTop: 'auto', display: 'flex', gap: 8 }}>
-        <button onClick={onBack} style={{ ...ghost(t), flex: 1, height: 46 }}>Cancel</button>
-        <button onClick={() => { void del(); }} disabled={!ok} style={{ flex: 2, height: 46, borderRadius: 14, border: 0, background: '#FF6B6B', color: '#1A0505', fontWeight: 800, fontSize: 15, cursor: ok ? 'pointer' : 'not-allowed', opacity: ok ? 1 : 0.4 }}>Delete my account</button>
-      </div>
-    </div>
-  );
-}
 
-function BlockedPage({ t, onBack }: { t: Theme; onBack: () => void }) {
-  const [list, setList] = useState<{ handle: string; first: string }[] | null>(null);
-  const [undo, setUndo] = useState<{ handle: string; first: string } | null>(null);
-  const load = async () => setList(await api.feed.blocked());
-  useEffect(() => { void load(); }, []);
-  return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '0 16px 12px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <button onClick={onBack} aria-label="Back to settings" style={{ width: 32, height: 32, borderRadius: 10, border: `1px solid ${t.line}`, background: t.surface, color: t.ink, cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
-        </button>
-        <div style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 800, color: t.ink }}>Blocked users</div>
-      </div>
-      <div style={{ fontSize: 13, color: t.muted, lineHeight: 1.4 }}>You won't see posts or comments from people you block. They aren't told.</div>
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-        {list == null && <div style={{ fontSize: 14, color: t.muted }}>Loading…</div>}
-        {list?.length === 0 && <div style={{ fontSize: 14, color: t.muted }}>You haven't blocked anyone.</div>}
-        {list?.slice(0, 8).map((b, i) => (
-          <div key={b.handle} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 0', borderTop: i ? `1px solid ${t.line}` : 'none' }}>
-            <span style={{ width: 34, height: 34, borderRadius: '50%', background: t.line, color: t.ink, display: 'grid', placeItems: 'center', fontWeight: 800 }}>{b.first[0]?.toUpperCase()}</span>
-            <span style={{ flex: 1, fontSize: 15, color: t.ink, fontWeight: 600 }}>{b.first}</span>
-            <button onClick={() => { void api.feed.unblock(b.handle).then(load); setUndo(b); feedback('tap'); }} style={{ height: 32, padding: '0 14px', borderRadius: 10, border: `1px solid ${t.line}`, background: 'transparent', color: t.ink, fontWeight: 600, cursor: 'pointer' }}>Unblock</button>
-          </div>
-        ))}
-        {(list?.length ?? 0) > 8 && <div style={{ fontSize: 12, color: t.muted }}>+{(list?.length ?? 0) - 8} more</div>}
-      </div>
-      <div style={{ minHeight: 20, fontSize: 13, color: t.ink, textAlign: 'center' }}>
-        {undo && <>Unblocked {undo.first}.{' '}<button onClick={() => { void api.feed.block(undo.handle, undo.first).then(load); setUndo(null); }} style={{ border: 0, background: 'none', color: t.visited, fontWeight: 700, cursor: 'pointer', padding: 0 }}>Undo</button></>}
-      </div>
-    </div>
-  );
-}
-
-function LegalPage({ t, kind, onBack }: { t: Theme; kind: 'privacy' | 'terms'; onBack: () => void }) {
-  const doc = LEGAL[kind];
-  return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 12, padding: '0 16px 12px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-        <button onClick={onBack} aria-label="Back to settings" style={{ width: 32, height: 32, borderRadius: 10, border: `1px solid ${t.line}`, background: t.surface, color: t.ink, cursor: 'pointer', display: 'grid', placeItems: 'center' }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
-        </button>
-        <div style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 800, color: t.ink }}>{doc.title}</div>
-      </div>
-      <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {doc.body.map(([h, p]) => (
-          <div key={h}>
-            <div style={{ fontSize: 14, fontWeight: 700, color: t.ink }}>{h}</div>
-            <div style={{ fontSize: 13, color: t.muted, lineHeight: 1.45 }}>{p}</div>
-          </div>
-        ))}
-      </div>
-      <div style={{ fontSize: 11, color: t.muted }}>Draft for review before publishing. Last updated December 2026.</div>
-    </div>
-  );
-}

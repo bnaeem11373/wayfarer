@@ -82,7 +82,7 @@ export function GamesPanel({ initialOpp }: { initialOpp?: string } = {}) {
   ];
 
   return (
-    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
+    <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', gap: 10, marginTop: 10 }}>
       {winCard}
       <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, color: t.muted }}>
         Play against (pass the phone)
@@ -104,11 +104,12 @@ export function GamesPanel({ initialOpp }: { initialOpp?: string } = {}) {
           {vs.length > 0 && <>
             <div style={{ width: `${(w / vs.length) * 100}%`, background: t.visited }} />
             <div style={{ width: `${(d / vs.length) * 100}%`, background: t.muted }} />
-            <div style={{ width: `${(l / vs.length) * 100}%`, background: '#FF6B6B' }} />
+            <div style={{ width: `${(l / vs.length) * 100}%`, background: t.danger }} />
           </>}
         </div>
         <div style={{ fontSize: 12, color: t.muted, marginTop: 6 }}>
           {vs.length === 0 ? 'No games yet. Start one below.' : streak > 1 ? `${streak} wins in a row` : `${vs.length} game${vs.length === 1 ? '' : 's'} played`}
+          {history[0] && <> · Last: {history[0].me > history[0].them ? 'won' : history[0].me < history[0].them ? 'lost' : 'drew'} vs {history[0].vs.split(' ')[0]}</>}
         </div>
       </div>
 
@@ -122,17 +123,7 @@ export function GamesPanel({ initialOpp }: { initialOpp?: string } = {}) {
         </button>
       ))}
 
-      <div style={{ marginTop: 'auto', borderTop: `1px solid ${t.line}`, paddingTop: 8 }}>
-        <div style={{ fontSize: 12, color: t.muted, marginBottom: 4 }}>Recent games</div>
-        {history.slice(0, 2).map((h, i) => (
-          <div key={i} style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: t.ink, padding: '2px 0' }}>
-            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{h.g === 'mystery' ? `Mystery ${h.mode ?? ''}` : 'Pin Drop'} vs {h.vs}</span>
-            <span style={{ color: h.me > h.them ? t.visited : h.me < h.them ? '#FF6B6B' : t.muted, fontVariantNumeric: 'tabular-nums', flexShrink: 0 }}>{h.me} – {h.them}</span>
           </div>
-        ))}
-        {history.length === 0 && <div style={{ fontSize: 13, color: t.muted }}>None yet</div>}
-      </div>
-    </div>
   );
 }
 

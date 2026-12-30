@@ -25,10 +25,12 @@ async function toThumb(file: File): Promise<string> {
   } finally { URL.revokeObjectURL(url); }
 }
 
-export function ProfileView() {
+/** Full-screen profile editor. Pass onDone to close it in place (used by the Me tab). */
+export function ProfileView({ startEditing = false, onDone }: { startEditing?: boolean; onDone?: () => void } = {}) {
   const s = useStore(); const t = themeOf(s.theme);
   const p = s.profile; const name = s.user?.name ?? 'Traveler';
-  const [edit, setEdit] = useState(false);
+  const [edit, setEditRaw] = useState(startEditing);
+  const setEdit = (v: boolean) => { setEditRaw(v); if (!v) onDone?.(); };
   const [draft, setDraft] = useState(p);
   const [err, setErr] = useState('');
   const file = useRef<HTMLInputElement>(null);
@@ -55,7 +57,7 @@ export function ProfileView() {
             {draft.avatar && <button onClick={() => setDraft(d => ({ ...d, avatar: null }))} style={{ ...smallBtn(t), background: 'transparent' }}>Use initials</button>}
           </div>
         </div>
-        {err && <div style={{ fontSize: 12, color: '#FF6B6B' }}>{err}</div>}
+        {err && <div style={{ fontSize: 12, color: t.danger }}>{err}</div>}
         <div>
           <div style={{ fontSize: 12, color: t.muted, marginBottom: 6 }}>Color</div>
           <div style={{ display: 'flex', gap: 10 }}>
