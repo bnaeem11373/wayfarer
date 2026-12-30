@@ -16,10 +16,8 @@ and two games (Mystery Country with Outline/Flag/Capital/Landmark modes, and Pin
 2. On vercel.com: Add New > Project > import the repo.
 3. Framework: Vite. Build command: npm run build. Output folder: dist. Deploy.
 
-## Test logins (remove before publishing)
-- demo@wayfarer.app / Travel2026!
-- bilal@admin.com / admin1
-Both are in src/lib/backend/local.ts and src/components/Screens.tsx.
+## Accounts
+Test logins have been removed. Sign up, or continue as guest.
 
 ## Project layout
 - src/components: screens (map, places, friends, awards, feed, settings, home/profile)

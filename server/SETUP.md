@@ -65,7 +65,7 @@ Easiest without installing anything:
    import { restoreSession } from './lib/backend/supabase';
    void restoreSession();
    ```
-6. Remove the test logins (`demo@wayfarer.app`, `bilal@admin.com`): they only exist in `local.ts` and `Screens.tsx` ("Fill in demo account" link).
+6. Remove the test logins (`the demo account`, `the admin test account`): they only exist in `local.ts` and `Screens.tsx` ("Fill in demo account" link).
 7. `npm run dev` and sign up with a real email.
 
 ## Step 7: Test with a friend

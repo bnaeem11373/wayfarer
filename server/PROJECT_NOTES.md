@@ -162,8 +162,8 @@ Groups: **Travel, Regions, Sights (landmarks), Games, Social.** Examples: First 
 ## 8. Sample data and test logins
 - Sample data: 12 traveled countries with dates from 2019 to 2026, a wish list, 4 friends (Maya, Jin, Sam, Lena), 2 Japan trips, 11 seen landmarks, and 8 feed posts.
 - **Test logins, to remove before publishing:**
-  - `demo@wayfarer.app` / `Travel2026!`
-  - `bilal@admin.com` / `admin1`
+  - `the demo account` / `(removed)`
+  - `the admin test account` / `(removed)`
   - They're in `src/lib/backend/local.ts` and `src/components/Screens.tsx` (the "Fill in demo account" link). **Keep the GitHub repo private until they're removed.**
 
 ---

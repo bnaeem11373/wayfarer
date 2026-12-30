@@ -22,7 +22,7 @@ He is not a developer. He will copy your files into his folder and run the comma
 - This copy has never been built outside the original editor, so expect a few small errors. Fix them from the output he sends you.
 
 ## Task 2. Remove the test logins
-- In `src/lib/backend/local.ts`, delete the special cases for `demo@wayfarer.app` / `Travel2026!` and `bilal@admin.com` / `admin1`.
+- In `src/lib/backend/local.ts`, delete the special cases for `the demo account` / `(removed)` and `the admin test account` / `(removed)`.
 - In `src/components/Screens.tsx`, remove the `DEMO` constant and the "Fill in demo account" button.
 - Keep "Continue as guest".
 
