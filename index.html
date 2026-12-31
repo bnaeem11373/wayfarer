@@ -8,13 +8,19 @@
   <link rel="icon" type="image/png" href="./icon-180.png?v=globe" />
   <link rel="apple-touch-icon" href="./icon-180.png?v=globe" />
   <style>html,body,#root{background:#0b1026;height:100%;margin:0}</style>
-  <script type="module" crossorigin src="./assets/pages-JAJ6O_LB.js"></script>
+  <script type="module" crossorigin src="./assets/pages-CTCIPJ6e.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/pages-BATn12jd.css">
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="Wayfarer" />
 <script>
 (function () {
+  try {
+    var h = location.hash || '';
+    if (h.indexOf('access_token=') !== -1 || h.indexOf('refresh_token=') !== -1 || h.indexOf('error=') !== -1 || h.indexOf('error_description=') !== -1) {
+      sessionStorage.setItem('wf-auth-hash', h);
+    }
+  } catch (e) {}
   fetch('./version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (raw) {
     var v = (raw || '').trim();
     if (!v) return;
@@ -22,7 +28,15 @@
     if (u.searchParams.get('v') === v) { try { localStorage.setItem('wf-build', v); } catch (e) {} return; }
     var prev = '';
     try { prev = localStorage.getItem('wf-build') || ''; } catch (e) {}
-    if (prev && prev !== v) { u.searchParams.set('v', v); location.replace(u.href); return; }
+    if (prev && prev !== v) {
+      u.searchParams.set('v', v);
+      try {
+        var keep = sessionStorage.getItem('wf-auth-hash');
+        if (keep && u.hash.indexOf('access_token') === -1) u.hash = keep;
+      } catch (e) {}
+      location.replace(u.href);
+      return;
+    }
     try { localStorage.setItem('wf-build', v); } catch (e) {}
   }).catch(function () {});
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').then(function (r) { r.update(); }).catch(function () {});
