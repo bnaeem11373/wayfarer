@@ -7,7 +7,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchEditButton, patchEditPage, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchFriendHome, patchHome, patchHomeList, patchLandmarkList, patchLandmarks, patchPins, patchRing, patchLandmarkSpots, patchMe, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
+import { patchAccounts, patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchDeletePage, patchEditButton, patchEditPage, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchFriendHome, patchHome, patchHomeList, patchLandmarkList, patchLandmarks, patchPins, patchRing, patchLandmarkSpots, patchMe, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
@@ -54,11 +54,11 @@ const changed = {
   [appFile]: async (app) => {
     app = patchSplash(app, made.splash);
     app = /map-screen-\w+\.js/.test(app) ? await updateApp(app, made['map-screen'], fileOf('cloud')) : await patchApp(app, made['map-screen'], fileOf('cloud'));
-    return patchMe(patchEditButton(patchLandmarkSpots(patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links'])), made.landmarks)), made.me);
+    return patchDeletePage(patchMe(patchEditButton(patchLandmarkSpots(patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links'])), made.landmarks)), made.me));
   },
   [fileOf('FlipBook')]: async (c) => patchPins(patchRing(patchEditPage(patchPages(await patchCovers(c, made.covers))))),
   [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
-  [fileOf('cloud')]: (c) => patchFriendHome(patchCloud(c, made['photo-links'])),
+  [fileOf('cloud')]: (c) => patchAccounts(patchFriendHome(patchCloud(c, made['photo-links']))),
   [fileOf('busy')]: (c) => patchGames(c, made.games),
   [fileOf('backend')]: async (c) => patchLandmarks(patchSaveTrip(await patchBackend(c, made.countries)), made.landmarks),
   [fileOf('moderation')]: async (c) => patchHome(await patchStore(c), made.home),

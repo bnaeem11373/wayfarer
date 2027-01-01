@@ -17,6 +17,7 @@ The passport covers are drawn here too, one for each achievement that unlocks on
 - `src/home.ts` counts the home country as traveled, everywhere but in the replay.
 - `src/landmarks.ts` has 100 more landmarks, half of them in the USA, and the spots on the map for all of the later ones.
 - `src/countries.json` and `us-shapes.json` are the outlines the app always had, packed smaller by `make-countries.mjs` and `make-us.mjs`.
+- Safarpolis, Saap Seedhi and Imposter share one login. Each app logs out and deletes only its own account, and the login goes with the last one (`patchAccounts` here, `server/supabase/migrations/0005_separate_accounts.sql` and the `delete-account` function on the server). A new app on the same login has to be added to `drop_login_if_unused`.
 - `patch-app.mjs` swaps these into the built app, whose own source is not in this repository.
 
 The data in `../map-data` is already made. To make it again, run `make-world.py`, then `make-tiles.mjs`.

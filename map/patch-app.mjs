@@ -459,3 +459,23 @@ export const patchMe = (code, file) => {
   code = `${menu[0]}${buttons},(0,L.jsx)(Hn,{t:t2,name:s(e3)${menu[1].replace(/children:$/, `children:[${buttons},`)}(0,L.jsx)(Hn,{t:t2,name:s(e3)${menu[2].replace('onLogout:()=>{Qe()}})', 'onLogout:()=>{Qe()}})]')}`;
   return `import{makeMe as __makeMe}from"./${file}";${code};var __me=__makeMe({React:I,headingFont:f,nameOf:g,sound:P,PassportCard:__PassportCard});`;
 };
+
+/**
+ * Safarpolis shares its login with Saap Seedhi and Imposter. Logging out is for this app on this phone only, and a phone
+ * that is still logged in after the account was deleted elsewhere logs out instead of saving it all again. Deleting also
+ * clears the copy of the map on the phone, because the same login can come back.
+ * The server side is in server/supabase/migrations/0005_separate_accounts.sql.
+ */
+export const patchAccounts = (code) => (code.includes('__endLogin') ? code : swapAll(code, 'The account file', [
+  ['async function Ga(e){let{error:t}=await Q.from(`atlases`).upsert({user_id:e,data:__links.plain(Ua(a())),updated_at:new Date().toISOString()});$(t)}',
+    'async function __endLogin(e,t){Ba=!1;try{await Q.auth.signOut({scope:`local`})}catch{}try{t&&sessionStorage.setItem(`wayfarer.auth-note`,t)}catch{}s(),i(null);try{for(let t of Object.keys(localStorage))t.startsWith(`wayfarer`)&&t.endsWith(`.${e}`)&&localStorage.removeItem(t)}catch{}}async function Ga(e){let{error:t}=await Q.from(`atlases`).upsert({user_id:e,data:__links.plain(Ua(a())),updated_at:new Date().toISOString()});if(t?.message===`safarpolis_deleted`){let t=`This account was deleted. Log in again to start a new one.`;await __endLogin(e,t);throw Error(t)}$(t)}'],
+  ['async function ro(){Ba=!1,await Q.auth.signOut()}', 'async function ro(){Ba=!1,await Q.auth.signOut({scope:`local`})}'],
+  // It used to delete only the map when the server could not delete the account, and then say it was done.
+  ['if(!(await Q.functions.invoke(`delete-account`,{method:`POST`})).error){Ba=!1;try{await Q.auth.signOut()}catch{}s(),i(null);return}await Q.rpc(`delete_my_data`);let n=await Q.from(`atlases`).delete().eq(`user_id`,t);if(n.error&&!/does not exist|schema cache/i.test(n.error.message))throw Error(Ha(n.error.message));await Co(t),Ba=!1,await Q.auth.signOut(),s(),i(null)}',
+    'window.clearTimeout(Va);if((await Q.functions.invoke(`delete-account`,{method:`POST`})).error)throw Error(`The account could not be deleted. Check your connection and try again.`);await __endLogin(t)}'],
+]));
+/** The page to delete the account, and the privacy page, say what happens to the other games. */
+export const patchDeletePage = (code) => (code.includes('Saap Seedhi') ? code : swapAll(code, 'The App file', [
+  ['children:`This can\'t be undone.`})', 'children:`This can\'t be undone. Your Saap Seedhi and Imposter accounts are not touched.`})'],
+  ['and profile from your account and from this phone, then signs you out. You can', 'and profile from your account and from this phone, then signs you out. Saap Seedhi and Imposter accounts on the same login are kept, and the login is deleted with the last of them. You can'],
+]));
