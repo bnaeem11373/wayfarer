@@ -26,7 +26,8 @@ const rise = (w: number) => Math.min(0.2, w * 0.13);
 
 const EARTH_KM = 6371;
 const TOTAL_MS = 24000;
-const FINALE_MS = 4200;
+/** The last turn, and how long the view then rests on home before the film ends. */
+const TURN_MS = 4000, REST_MS = 1600;
 const PLANE = new Path2D('M9 0C9-1 7.6-1.3 6-1.3H2.6L-1.6-7.4H-3.6L-1.4-1.3H-5L-6.8-3.6H-8.2L-7.2 0-8.2 3.6H-6.8L-5 1.3H-1.4L-3.6 7.4H-1.6L2.6 1.3H6C7.6 1.3 9 1 9 0Z');
 
 interface Leg { from: Vec; to: Vec; w: number; ms: number; zoom: number }
@@ -44,6 +45,8 @@ export class Flight {
   private frame = 0;
   private before = 0;
   private finale = false;
+  /** Where the last turn starts, in degrees, and how far it goes. */
+  private turn = { lon: 0, lat: 0, by: 0 };
   private ended = false;
   private landedAt = new Map<number, number>();
   private now = 0;
@@ -51,7 +54,7 @@ export class Flight {
 
   constructor(private o: {
     map: Engine; film: Film; host: HTMLElement; theme(): AppTheme; color: { both: string; ring: string }; homeZoom: number;
-    places: [number, number][]; onReach(): void; radius(): number;
+    places: [number, number][]; end: [number, number]; onReach(): void; radius(): number;
   }) {
     this.visited = new Set(o.film.visited);
     this.stops = o.places.map(toVec);
@@ -107,15 +110,21 @@ export class Flight {
       this.km += leg.w * EARTH_KM;
       this.land(this.index + 1);
     }
-    if (!this.finale && this.index >= this.legs.length) { this.finale = true; this.clock = 0; film.onFinale(); }
-    if (this.finale && !this.ended && this.clock >= FINALE_MS) { this.ended = true; film.onEnd(); }
+    if (!this.finale && this.index >= this.legs.length) {
+      this.finale = true; this.clock = 0;
+      const lon = Math.atan2(this.eye[1], this.eye[0]) / RAD, lat = Math.asin(this.eye[2]) / RAD;
+      // At least half the world passes by, whichever way is shorter.
+      const east = (((this.o.end[0] - lon) % 360) + 360) % 360;
+      this.turn = { lon, lat, by: east < 1 || east >= 180 ? east || 360 : east - 360 };
+      film.onFinale();
+    }
+    if (this.finale && !this.ended && this.clock >= TURN_MS + REST_MS) { this.ended = true; film.onEnd(); }
 
     // The camera follows softly, a little behind the plane.
-    const follow = 1 - Math.exp(-dt / (this.finale ? 900 : 260));
+    const follow = 1 - Math.exp(-dt / 260);
     if (this.finale) {
-      const lon = Math.atan2(this.eye[1], this.eye[0]) / RAD, lat = Math.asin(this.eye[2]) / RAD;
-      const speed = this.ended ? 6 : 84 * Math.min(1, this.clock / 700) * Math.min(1, Math.max(0.1, (FINALE_MS - this.clock) / 900));
-      this.eye = toVec([lon + speed * (dt / 1000), lat + (16 - lat) * follow]);
+      const k = smooth(Math.min(1, this.clock / TURN_MS)), { lon, lat, by } = this.turn;
+      this.eye = toVec([lon + by * k, lat + (Math.max(-50, Math.min(50, this.o.end[1] * 0.85)) - lat) * k]);
     } else this.eye = unit(between(this.eye, this.plane()?.at ?? this.stops[Math.max(0, Math.min(this.index, this.stops.length - 1))], follow));
     const wanted = this.finale ? homeZoom : (this.legs[Math.max(0, this.index)]?.zoom ?? homeZoom + 1);
     this.zoom += (wanted - this.zoom) * (1 - Math.exp(-dt / 480));
@@ -180,6 +189,13 @@ export class Flight {
       const age = (this.now - when) / 700;
       if (age < 1) { g.globalAlpha = 1 - age; g.lineWidth = 2 * px; g.strokeStyle = trail; g.beginPath(); g.arc(p[0], p[1], (4 + age * 20) * px, 0, 7); g.stroke(); g.globalAlpha = 1; }
       g.beginPath(); g.arc(p[0], p[1], 3.4 * px, 0, 7); g.fillStyle = '#FFFFFF'; g.fill(); g.lineWidth = 1.5 * px; g.strokeStyle = color.ring; g.stroke();
+    }
+    // Home keeps beating softly once the globe has come to rest.
+    const home = this.finale && this.clock > TURN_MS * 0.85 ? spot(toVec(this.o.end)) : null;
+    if (home) {
+      const beat = (this.clock % 1600) / 1600;
+      g.globalAlpha = 1 - beat; g.lineWidth = 2.4 * px; g.strokeStyle = trail; g.beginPath(); g.arc(home[0], home[1], (6 + beat * 22) * px, 0, 7); g.stroke(); g.globalAlpha = 1;
+      g.beginPath(); g.arc(home[0], home[1], 6 * px, 0, 7); g.fillStyle = '#FFFFFF'; g.fill(); g.lineWidth = 3 * px; g.strokeStyle = theme.accent; g.stroke();
     }
     if (flying && flying.k < 0.999) {
       const { leg, k } = flying, top = rise(leg.w), at = (q: number) => spot(unit(between(leg.from, leg.to, q)), Math.sin(q * Math.PI) * top);

@@ -47,13 +47,15 @@ export interface WorldMap {
 export interface Film {
   stops: { key: string; lon?: number; lat?: number }[];
   visited: readonly string[];
+  /** What the last turn of the globe ends on. */
+  end: { key: string; lon?: number; lat?: number };
   /** How long the first title stays before takeoff, in milliseconds. */
   opening: number;
   /** The plane leaves for this stop. */
   onLeave(index: number): void;
   /** The plane just landed at this stop, after this many kilometers in total. */
   onStop(index: number, km: number): void;
-  /** Every stop is done; the globe takes one last turn. */
+  /** Every stop is done; the globe takes one last turn and comes to rest at home. */
   onFinale(): void;
   onEnd(): void;
   /** After every drawn frame, with what is on screen: the globe, the route above it, and how wide the globe is. */
@@ -482,6 +484,7 @@ export function createWorldMap(
     play(film) {
       const quiet = ['trip-glow', 'trip-dots', 'trip-names', 'pins', 'city-dots', 'city-names', 'found-dot', 'found-name', 'small-places'];
       const show = (on: boolean) => quiet.forEach((id) => map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none'));
+      const spot = (s: Film['end']): [number, number] => [s.lon ?? places[s.key]?.[1] ?? 0, s.lat ?? places[s.key]?.[2] ?? 0];
       let over = false;
       const begin = () => {
         if (over || gone) return;
@@ -490,7 +493,7 @@ export function createWorldMap(
         show(false);
         flight = new Flight({
           map, film, host, theme: () => state.theme, color: linesFor(state.theme), homeZoom: globeZoom(),
-          places: film.stops.map((s) => [s.lon ?? places[s.key]?.[1] ?? 0, s.lat ?? places[s.key]?.[2] ?? 0]),
+          places: film.stops.map(spot), end: spot(film.end),
           onReach: paintStatus,
           radius: () => globeMath.radius(map.getZoom(), map.getCenter().lat, size().h),
         });

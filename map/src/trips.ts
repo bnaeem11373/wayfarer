@@ -3,8 +3,15 @@ import { findCities, plain } from './search';
 
 export interface Trip { cities: string[]; month: string; nights: number | null; rating: number; notes: string }
 export interface Spot { name: string; key: string; lon: number; lat: number; planned: boolean }
+/** A country, or a city or state inside it. Without lon and lat it still has to be looked up. */
+export interface Place { key: string; city?: string; lon?: number; lat?: number }
 /** One landing of the replay. Without lon and lat it is the middle of the country. */
-export interface Stop { key: string; city?: string; lon?: number; lat?: number; month: string }
+export interface Stop extends Place { month: string; home?: boolean }
+
+export const isPlace = (x: any): x is Place => typeof x?.key === 'string' && ['string', 'undefined'].includes(typeof x.city) && ['number', 'undefined'].includes(typeof x.lon) && typeof x.lon === typeof x.lat;
+/** Two places can share a name, such as Portland, but then they are far apart. */
+export const samePlace = (a: Place, b: Place) => a.key === b.key && plain(a.city ?? '') === plain(b.city ?? '')
+  && (a.lon == null || b.lon == null || Math.abs(a.lon - b.lon) + Math.abs(a.lat! - b.lat!) < 1);
 
 export const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 export const isPlanned = (trip: Trip) => trip.month > thisMonth();
@@ -15,11 +22,11 @@ export const monthName = (month: string, style: 'short' | 'long' = 'short') => {
 export const hasCity = (trip: Trip, name: string) => trip.cities.some((c) => plain(c) === plain(name));
 
 type Known = (key: string) => { name: string; lat: number; lon: number }[];
-type Place = { lon: number; lat: number } | null;
-const seen = new Map<string, Promise<Place>>();
+type At = { lon: number; lat: number } | null;
+const seen = new Map<string, Promise<At>>();
 
 /** Where a city typed into a trip is. "Austin, TX" works too. */
-function locate(text: string, key: string, known: Known, base: string): Promise<Place> {
+function locate(text: string, key: string, known: Known, base: string): Promise<At> {
   const id = `${key}|${text.trim().toLowerCase()}`;
   let spot = seen.get(id);
   if (!spot) {
@@ -56,14 +63,14 @@ export async function spotsOf(trips: Record<string, Trip[]>, known: Known, base:
 interface Travels { visited: string[]; stampOrder?: string[]; trips?: Record<string, Trip[]> }
 
 /** One line of the route: a trip, or a country without trip details. */
-export interface Visit { id: string; key: string; month: string; cities: string[]; extra?: boolean }
+export interface Visit { id: string; key: string; month: string; places: Place[]; extra?: boolean }
 
 /** Places without a date come first, in passport order. Then every dated trip, oldest first. Planned trips stay out. */
 export function visitsOf(state: Travels): Visit[] {
   const order = [...new Set([...(state.stampOrder ?? []), ...[...state.visited].reverse()])].filter((k) => state.visited.includes(k));
   const visits = order.flatMap((key) => {
     const past = (state.trips?.[key] ?? []).filter((t) => !isPlanned(t));
-    return past.length ? past.map((t) => ({ key, month: t.month, cities: t.cities })) : [{ key, month: '', cities: [] as string[] }];
+    return past.length ? past.map((t) => ({ key, month: t.month, places: t.cities.map((city): Place => ({ key, city })) })) : [{ key, month: '', places: [] as Place[] }];
   }).sort((a, b) => a.month.localeCompare(b.month));
   const times = new Map<string, number>();
   return visits.map((v) => {
@@ -81,20 +88,27 @@ export function inOrder(visits: Visit[], saved: string[]): Visit[] {
   return ids.map((id) => byId.get(id)!);
 }
 
+/** Looks up where a city is. Null when nobody knows it. */
+export async function stopAt(place: Place, month: string, known: Known, base: string): Promise<Stop | null> {
+  if (!place.city || place.lon != null) return { ...place, month };
+  const at = await locate(place.city, place.key, known, base).catch(() => null);
+  return at && { ...place, ...at, month };
+}
+
 /** `takeoff` starts the route at home, `back` flies home again after every trip. */
-export async function stopsOf(visits: Visit[], home: string, { takeoff, back }: { takeoff: boolean; back: boolean }, known: Known, base: string): Promise<Stop[]> {
-  const found = await Promise.all(visits.map(async ({ key, month, cities }): Promise<Stop[]> => {
-    const spots = await Promise.all(cities.map(async (city) => ({ city, at: await locate(city, key, known, base).catch(() => null) })));
-    const real = spots.flatMap(({ city, at }) => (at ? [{ key, month, city, ...at }] : []));
+export async function stopsOf(visits: Visit[], home: Stop | null, { takeoff, back }: { takeoff: boolean; back: boolean }, known: Known, base: string): Promise<Stop[]> {
+  const found = await Promise.all(visits.map(async ({ key, month, places }): Promise<Stop[]> => {
+    // Your own country without any city is simply being home.
+    if (home?.city && key === home.key && !places.length) return [home];
+    const real = (await Promise.all(places.map((p) => stopAt(p, month, known, base)))).filter((s) => s !== null);
     return real.length ? real : [{ key, month }];
   }));
   // A long history keeps one stop per trip, so the film stays short enough to watch.
   const trips = found.flat().length > 70 ? found.map((list) => list.slice(0, 1)) : found;
-  const stops = trips.flatMap((list, i) => {
-    // A trip inside your own country, or one right before it, needs no extra flight home.
-    const goHome = home && back && list[0].key !== home && trips[i + 1]?.[0].key !== home;
-    return goHome ? [...list, { key: home, month: '' }] : list;
-  });
-  if (home && takeoff) stops.unshift({ key: home, month: '' });
-  return stops.filter((s, i) => i === 0 || s.key !== stops[i - 1].key || s.city !== stops[i - 1].city);
+  // When home is a whole country, a trip inside it needs no extra flight home.
+  const isHome = (s?: Stop) => !!home && !!s && (home.city ? samePlace(s, home) : s.key === home.key);
+  const stops = trips.flatMap((list, i) => (home && back && !isHome(list[list.length - 1]) && !isHome(trips[i + 1]?.[0]) ? [...list, home] : list));
+  if (home && takeoff) stops.unshift(home);
+  return stops.map((s) => (home && samePlace(s, home) && !(s.month && !home.city) ? { ...s, home: true } : s))
+    .filter((s, i, all) => i === 0 || !samePlace(s, all[i - 1]));
 }

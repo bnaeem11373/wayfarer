@@ -11,7 +11,10 @@ interface Props {
   stops: Stop[];
   /** The name of the video, shown at the start and the end. */
   title: string;
-  home: string;
+  /** What the film ends on. */
+  end: Stop;
+  /** Whether the month of each trip is shown. */
+  dates: boolean;
   visited: string[];
   /** For the corner of the video, such as @ali. */
   name: string;
@@ -44,12 +47,12 @@ export function makeReplay(React: typeof ReactTypes) {
     const finale = phase !== 'fly';
     const distance = Math.round(at.km * (p.miles ? 0.621371 : 1));
     const place = stop.city ?? p.nameOf(stop.key), named = next === 0 && !!p.title;
-    const when = [stop.city && p.nameOf(stop.key), monthName(stop.month, 'long')].filter(Boolean).join(' · ');
+    const when = stop.home ? '' : [stop.city && p.nameOf(stop.key), p.dates && monthName(stop.month, 'long')].filter(Boolean).join(' · ');
     const titles: Titles = {
       place: finale ? p.title || 'My travels' : named ? p.title : place,
       date: finale ? `${lands.size} ${lands.size === 1 ? 'continent' : 'continents'}`
         : named ? `Takeoff from ${place}`
-        : when || (next === 0 ? 'Takeoff' : stop.key === p.home ? 'Back home' : 'Next stop'),
+        : when || (next === 0 ? 'Takeoff' : stop.home ? 'Back home' : 'Next stop'),
       left: many(been.size, 'country', 'countries'),
       right: [distance.toLocaleString('en-US'), p.miles ? 'miles flown' : 'km flown'],
       progress: finale ? 1 : (at.index + 1) / (stops.length + 1),
@@ -65,7 +68,7 @@ export function makeReplay(React: typeof ReactTypes) {
       let tape: Recorder | null = null;
       setAt({ index: 0, km: 0 }); setNext(0); setPhase('fly'); setVideo(null);
       const film = p.map.play({
-        stops, visited: p.visited, opening: p.title ? 2200 : 1100,
+        stops, visited: p.visited, end: p.end, opening: p.title ? 2200 : 1100,
         onLeave: (index) => { if (!gone) setNext(index); },
         onStop: (index, km) => { if (!gone) { setAt({ index, km }); if (index) p.sound('tap'); } },
         onFinale: () => { if (!gone) { setPhase('finale'); p.sound('success'); } },

@@ -1,7 +1,7 @@
 # Map and passport covers
 
 The Map tab: one engine for the 3D globe and the flat 2D map, in the app's six themes. It also colors US states,
-shows the cities from your trips, compares maps with a friend, and replays your trips, in the order you choose and with stops you add, as a film you can share.
+shows the cities from your trips, compares maps with a friend, and replays your trips, in the order you choose and with the cities, states and stops you pick, as a film you can share.
 The passport covers are drawn here too, one for each achievement that unlocks one.
 
 - `node build.mjs --out DIR` writes a full preview copy of the site to DIR.
