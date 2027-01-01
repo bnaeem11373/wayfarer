@@ -16,8 +16,8 @@ export interface AppTheme {
 }
 
 export const linesFor = (t: AppTheme) => (t.dark
-  ? { border: 'rgba(255,255,255,0.55)', coast: 'rgba(255,255,255,0.34)', region: 'rgba(255,255,255,0.32)', onColor: '#08121F' }
-  : { border: 'rgba(8,24,32,0.5)', coast: 'rgba(8,24,32,0.36)', region: 'rgba(8,24,32,0.3)', onColor: '#FFFFFF' });
+  ? { border: 'rgba(255,255,255,0.55)', coast: 'rgba(255,255,255,0.34)', region: 'rgba(255,255,255,0.32)', onColor: '#08121F', both: '#FFF3CF', glow: '#FFFFFF', ring: '#08121F' }
+  : { border: 'rgba(8,24,32,0.5)', coast: 'rgba(8,24,32,0.36)', region: 'rgba(8,24,32,0.3)', onColor: '#FFFFFF', both: '#DE9B00', glow: '#FFFFFF', ring: '#0D2A3D' });
 
 /** `share` of color a over color b, both as #RRGGBB. */
 export const mix = (a: string, b: string, share: number) => '#' + [1, 3, 5]

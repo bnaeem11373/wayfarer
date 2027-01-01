@@ -1,10 +1,10 @@
 /** City search. The list is split by the first two letters, so typing only downloads what it needs. */
-export interface City { name: string; key: string; lon: number; lat: number; people: number; state?: string }
+export interface City { name: string; key: string; lon: number; lat: number; people: number; state?: string; plain: string }
 
 const SPELL: Record<string, string> = { ø: 'o', ł: 'l', đ: 'd', ß: 'ss', æ: 'ae', ı: 'i', ð: 'd', þ: 'th', œ: 'oe', ə: 'a' };
 export const plain = (s: string) => s.toLowerCase().replace(/[øłđßæıðþœə]/g, (c) => SPELL[c]).normalize('NFKD').replace(/[^a-z0-9]/g, '');
 
-const lists = new Map<string, Promise<(City & { plain: string })[]>>();
+const lists = new Map<string, Promise<City[]>>();
 
 export async function findCities(query: string, base: string, limit: number): Promise<City[]> {
   const q = plain(query);

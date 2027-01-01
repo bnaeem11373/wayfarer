@@ -85,13 +85,15 @@ save('borders', [feat({'type': 'LineString', 'coordinates': c}, kind=k) for k, c
 save('lakes', [feat(s.shape.__geo_interface__, rank=s.record['scalerank']) for s in read('ne_10m_lakes').iterShapeRecords()])
 save('regions', [feat(s.shape.__geo_interface__, us=int(s.record['ADM0_A3'] == 'USA'), rank=float(s.record['MIN_ZOOM']))
                  for s in read('ne_10m_admin_1_states_provinces_lines').iterShapeRecords() if s.shape.points])
-states = []
+states, state_shapes = [], []
 for s in read('ne_10m_admin_1_states_provinces').iterShapeRecords():
     d = s.record
     if d['iso_a2'] == 'US':
         g = shape(s.shape.__geo_interface__); x, y = d['longitude'], d['latitude']
         if not g.contains(Point(x, y)): p = max(polygons(g), key=lambda p: p.area).representative_point(); x, y = p.x, p.y
         states.append([d['name'], d['postal'], round(x, 3), round(y, 3), round(g.area, 2), [round(v, 2) for v in max(polygons(g), key=lambda p: p.area).bounds]])
+        state_shapes.append(feat(mapping(g), code=d['postal'].lower()))
+save('states', state_shapes)
 assert len(states) == 51, len(states)
 
 # 4. What the map needs to know about each place: where its name goes and what to show when it is picked.

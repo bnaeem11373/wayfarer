@@ -4,6 +4,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import GeoJSONVT from 'geojson-vt';
 import vtpbf from 'vt-pbf';
@@ -30,6 +31,7 @@ const coast = load('borders');
 for (const f of coast.features) f.span = span(f);
 const layers = {
   land: byDetail(load('land')),
+  states: byDetail(load('states')),
   borders: DETAIL.map((tolerance, z) => cut(pick(coast, (f) => f.properties.kind === 'border' || f.span > (360 / 512 / 2 ** z) * 2.5), { tolerance })),
   lakes: byZoom(lakes, (p, z) => p.rank <= [0, 0, 0, 1, 2, 4, 9][z]),
   regions: byZoom(regions, (p, z) => (p.us ? z >= 2 : z >= 3)),
@@ -37,7 +39,7 @@ const layers = {
   cities: byZoom(cities, (p, z) => z >= 3 && (z === MAX || p.z <= z + 1), { buffer: 128 }),
 };
 
-const have = [];
+const have = [], stamp = createHash('sha256');
 let count = 0, bytes = 0, zipped = 0;
 const biggest = [];
 for (let z = 0; z <= MAX; z++)
@@ -55,6 +57,7 @@ for (let z = 0; z <= MAX; z++)
       fs.mkdirSync(dir, { recursive: true });
       const data = vtpbf.fromGeojsonVt(found, { version: 2 });
       fs.writeFileSync(path.join(dir, `${y}.pbf`), data);
+      stamp.update(data);
       count++; bytes += data.length;
       const gz = gzipSync(data).length; zipped += gz;
       biggest.push([gz, `${z}/${x}/${y}`]);
@@ -68,6 +71,8 @@ const world = load('world');
 fs.writeFileSync(path.join(import.meta.dirname, 'src/states.json'), JSON.stringify(world.states));
 delete world.states;
 fs.cpSync(path.join(src, 'search'), path.join(out, '../search'), { recursive: true });
+// Phones keep tiles for a while. New data gets a new address, so old and new never mix.
+world.version = stamp.digest('hex').slice(0, 6);
 world.tiles = bits.toString('base64');
 fs.writeFileSync(path.join(import.meta.dirname, 'src/world.json'), JSON.stringify(world));
 console.log(count, 'tiles', Math.round(bytes / 1e6), 'MB,', Math.round(zipped / 1e6), 'MB zipped; largest KB', biggest.sort((a, b) => b[0] - a[0]).slice(0, 5).map(([s, n]) => `${n}:${s >> 10}`).join(' '));
