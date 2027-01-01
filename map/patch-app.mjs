@@ -181,11 +181,47 @@ export function patchNewStamp(code, parts) {
   }
   return tinted(code);
 }
-export function patchCloud(code) {
-  if (code.includes('passportOrigin')) return code;
-  const note = /passportNote:typeof (\w+)\.passportNote==`string`\?\1\.passportNote:void 0,/, m = code.match(note);
-  if (!m) throw new Error('The list of friends is not where it was');
-  return code.replace(note, (all) => all + ['passportPhoto', 'passportOrigin', 'passportCitizen'].map((k) => all.replaceAll('passportNote', k)).join(''));
+export function patchCloud(code, linksFile) {
+  if (/photo-links-\w+\.js/.test(code)) return code.replace(/photo-links-\w+\.js/, linksFile);
+  const swap = (from, to, part) => {
+    const found = typeof from === 'string' ? code.split(from).length - 1 : (code.match(new RegExp(from, 'g')) ?? []).length;
+    if (found !== 1) throw new Error(`The account file is not the one this was written for: ${part} (${found})`);
+    code = code.replace(from, to);
+  };
+  if (!code.includes('passportOrigin')) swap(/passportNote:typeof (\w+)\.passportNote==`string`\?\1\.passportNote:void 0,/, (all) => all + ['passportPhoto', 'passportOrigin', 'passportCitizen'].map((k) => all.replaceAll('passportNote', k)).join(''), 'friends');
+  // Photos are private: links that end in the app, plain addresses on the account.
+  swap('data:Ua(a()),', 'data:__links.plain(Ua(a())),', 'save');
+  swap('let i=r.data?.data??null;', 'let i=await __links.fresh(r.data?.data??null);', 'load');
+  swap('i=n.length?await Q.from(`atlases`).select(`user_id, data`).in(`user_id`,n):{data:[]},', 'i={data:n.length?await __links.fresh((await Q.from(`atlases`).select(`user_id, data`).in(`user_id`,n)).data??[]):[]},', 'load friends');
+  swap('return Q.storage.from(`trip-photos`).getPublicUrl(a).data.publicUrl}', 'return __links.one(Q.storage.from(`trip-photos`).getPublicUrl(a).data.publicUrl)}', 'new photo');
+  swap('?null:Q.storage.from(`trip-photos`).getPublicUrl(i).data.publicUrl}', '?null:await __links.one(Q.storage.from(`trip-photos`).getPublicUrl(i).data.publicUrl)}', 'new profile photo');
+  // Every photo is drawn anew, so the place it was taken never leaves the phone.
+  swap('if(e.type===`image/jpeg`&&e.size>0&&e.size<38e4)return e;', '', 'small photos');
+  swap('`image/jpeg`,.72)', '`image/jpeg`,.8)', 'photo quality');
+  swap('typeof window<`u`&&(Q.auth.onAuthStateChange((e,t)=>{', 'typeof window<`u`&&(__links.hide(),document.addEventListener(`visibilitychange`,()=>{Ba&&!document.hidden&&__links.renew()}),setInterval(()=>{Ba&&__links.renew()},18e5),Q.auth.onAuthStateChange((e,t)=>{e===`SIGNED_OUT`&&__links.forget();', 'start');
+  swap('try{await _o(e),await vo()}catch{}', 'try{await _o(e),await vo()}catch{}setTimeout(()=>{Ba&&__links.clean(e.id)},4e3)', 'after loading');
+  swap('async function Ga(e){', 'var __links=__makePhotoLinks({bucket:()=>Q.storage.from(`trip-photos`),getStore:a,setStore:l,saveNow:e=>Ga(e)});async function Ga(e){', 'links');
+  return `import{makePhotoLinks as __makePhotoLinks}from"./${linksFile}";${code}`;
+}
+
+/** New accounts need a longer password. Logging in with an older, shorter one still works. */
+export function patchPasswords(code) {
+  const rule = /if\((\w+)\.length<6\)throw Error\(`Password must be at least 6 characters\.`\);if\((\w+)===`signup`/;
+  const m = code.match(rule);
+  if (!m) { if (code.includes('at least 8 characters')) return code; throw new Error('The password rule is not where it was'); }
+  const label = /(\w+)\(`Password`,/g;
+  if ((code.match(label) ?? []).length !== 1) throw new Error('The password field is not where it was');
+  code = code.replace(label, (_all, field) => `${field}(${m[2]}===\`signup\`?\`Password, at least 8 characters\`:\`Password\`,`);
+  return code.replace(rule, `if($2===\`signup\`&&$1.length<8)throw Error(\`Password must be at least 8 characters.\`);if($2===\`signup\``);
+}
+
+/** "Export my data" saves the photos themselves, and the privacy text says what happens to the place a photo was taken. */
+export function patchExport(code, linksFile) {
+  if (/photo-links-\w+\.js/.test(code)) return code.replace(/photo-links-\w+\.js/, linksFile);
+  const rule = /JSON\.stringify\((\{exportedAt:.*?wayfarer\.games`\)\?\?`\[\]`\)\}),null,2\)/, told = 'Friends you add can open them. Other people cannot.';
+  if (!rule.test(code) || code.split(told).length !== 2) throw new Error('The export or the privacy text is not where it was');
+  code = code.replace(rule, 'JSON.stringify(await __packPhotos($1),null,2)').replace(told, `${told} The place a photo was taken is removed before it is uploaded.`);
+  return `import{packPhotos as __packPhotos}from"./${linksFile}";${code}`;
 }
 
 /** The profile: the big passport, and how many countries were new this year. */

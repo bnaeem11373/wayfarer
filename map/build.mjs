@@ -7,7 +7,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchApp, patchBackend, patchCloud, patchCovers, patchGames, patchNewStamp, patchPages, patchPassport, patchPlaces, patchProfile, patchSplash, patchStamps, patchStats, patchStore, updateApp } from './patch-app.mjs';
+import { patchApp, patchBackend, patchCloud, patchCovers, patchExport, patchGames, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSplash, patchStamps, patchStats, patchStore, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
@@ -25,8 +25,8 @@ const hash = (...parts) => createHash('sha256').update(parts.join('\0')).digest(
 const list = () => fs.readdirSync(assets);
 
 // 1. Files made here
-const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts' };
-const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|chunk)-/.test(f));
+const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts', 'photo-links': 'photo-links.ts' };
+const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|photo-links|chunk)-/.test(f));
 const libDir = path.join(here, 'node_modules/maplibre-gl');
 const worker = (await transform(fs.readFileSync(path.join(libDir, 'dist/maplibre-gl-worker.mjs'), 'utf8'), { minify: true, target: 'es2022', format: 'esm', legalComments: 'inline' })).code;
 const workerFile = `map-worker-${hash(worker)}.js`;
@@ -53,11 +53,11 @@ const changed = {
   [appFile]: async (app) => {
     app = patchSplash(app, made.splash);
     app = /map-screen-\w+\.js/.test(app) ? await updateApp(app, made['map-screen']) : await patchApp(app, made['map-screen']);
-    return patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts);
+    return patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links']);
   },
   [fileOf('FlipBook')]: async (c) => patchPages(await patchCovers(c, made.covers)),
   [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
-  [fileOf('cloud')]: patchCloud,
+  [fileOf('cloud')]: (c) => patchCloud(c, made['photo-links']),
   [fileOf('busy')]: (c) => patchGames(c, made.games),
   [fileOf('backend')]: (c) => patchBackend(c, made.countries),
   [fileOf('moderation')]: patchStore,
