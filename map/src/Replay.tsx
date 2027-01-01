@@ -13,6 +13,8 @@ interface Props {
   title: string;
   /** What the film ends on. */
   end: Stop;
+  /** The country you live in. Being there is no visit, so it is never counted. */
+  home?: string;
   /** Whether the month of each trip is shown. */
   dates: boolean;
   visited: string[];
@@ -41,7 +43,7 @@ export function makeReplay(React: typeof ReactTypes) {
     const [note, setNote] = useState('');
     const [round, setRound] = useState(0);
 
-    const been = new Set(stops.slice(0, at.index + 1).map((s) => s.key).filter((k) => p.visited.includes(k)));
+    const been = new Set(stops.slice(0, at.index + 1).map((s) => s.key).filter((k) => k !== p.home && p.visited.includes(k)));
     const lands = new Set([...been].map(p.continentOf).filter((c) => c && c !== 'World'));
     const stop = stops[Math.min(next, stops.length - 1)];
     const finale = phase !== 'fly';

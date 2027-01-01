@@ -529,3 +529,44 @@ export function createWorldMap(
     },
   };
 }
+
+export interface PinMap {
+  show(pins: { lon: number; lat: number; name?: string; color: string }[]): void;
+  zoomBy(factor: number): void;
+  destroy(): void;
+}
+/** The flat world for the pin game: borders, but not a single name. */
+export function createPinMap(host: HTMLElement, theme: AppTheme, onPick: (lon: number, lat: number) => void, base: string, workerUrl: string): PinMap {
+  tileBase = base;
+  if (maplibre.getWorkerUrl() !== workerUrl) maplibre.setWorkerUrl(workerUrl);
+  const c = linesFor(theme);
+  const color: Record<string, object> = {
+    land: { 'fill-color': theme.land }, lakes: { 'fill-color': theme.ocean }, coast: { 'line-color': c.coast }, borders: { 'line-color': c.border },
+    pins: { 'circle-radius': 8, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2.5, 'circle-stroke-color': '#FFFFFF' },
+    'found-name': { 'text-color': theme.ink, 'text-halo-color': theme.ocean },
+  };
+  const style = buildStyle(() => '');
+  style.projection = { type: 'mercator' };
+  style.layers = style.layers.filter((l) => color[l.id]).map((l) => ({ ...l, ...(l.id === 'found-name' && { source: 'pins' }), paint: { ...l.paint, ...color[l.id] } }) as maplibre.LayerSpecification);
+  // The whole world fits side to side, and every phone can zoom in equally far.
+  const whole = () => Math.log2((host.clientWidth || 340) / 512);
+  const map = new maplibre.Map({
+    container: host, style, center: [11, 22], zoom: whole(), minZoom: -2, maxPitch: 0, attributionControl: false, dragRotate: false, touchPitch: false, pitchWithRotate: false,
+    doubleClickZoom: false, fadeDuration: 0, pixelRatio: Math.min(2, window.devicePixelRatio || 1),
+    transformConstrain: (center, zoom) => ({ center: new maplibre.LngLat(center.lng, Math.max(-65, Math.min(78, center.lat))), zoom: Math.max(whole(), Math.min(whole() + Math.log2(5), zoom)) }),
+  });
+  map.touchZoomRotate.disableRotation();
+  map.keyboard.disableRotation();
+  map.getCanvas().style.cursor = 'crosshair';
+  map.on('click', (e) => { const at = e.lngLat.wrap(); onPick(at.lng, at.lat); });
+  let pins: Feature[] = [];
+  const paint = () => (map.getSource('pins') as maplibre.GeoJSONSource | undefined)?.setData(collection(pins));
+  map.once('style.load', paint);
+  const resizer = new ResizeObserver(() => map.resize());
+  resizer.observe(host);
+  return {
+    show(next) { pins = next.map((p) => point(p.lon, p.lat, { name: p.name ?? '', color: p.color })); paint(); },
+    zoomBy: (factor) => { map.easeTo({ zoom: map.getZoom() + Math.log2(factor) }); },
+    destroy() { resizer.disconnect(); map.remove(); host.replaceChildren(); },
+  };
+}

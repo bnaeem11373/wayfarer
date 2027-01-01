@@ -1,4 +1,4 @@
-# Map, passport covers and opening screen
+# Map, passport, game maps, stats and opening screen
 
 The Map tab: one engine for the 3D globe and the flat 2D map, in the app's six themes. It also colors US states,
 shows the cities from your trips, compares maps with a friend, and replays your trips, in the order you choose and with the cities, states and stops you pick, as a film you can share.
@@ -7,6 +7,8 @@ The passport covers are drawn here too, one for each achievement that unlocks on
 - `node build.mjs --out DIR` writes a full preview copy of the site to DIR.
 - `node build.mjs` puts the map into the site itself. The site goes live once that reaches `main`.
 - `src/worldmap.ts` is the map, `flight.ts` the replay, `video.ts` its video, `covers.tsx` the covers, `splash.tsx` the opening screen, `MapScreen.tsx` the screen.
+- `src/passport-card.tsx` is the passport on the profile, `states-map.tsx` the 50 states, `games.tsx` the maps of the matches, `stats.ts` the miles and years.
+- `src/countries.json` and `us-shapes.json` are the outlines the app always had, packed smaller by `make-countries.mjs` and `make-us.mjs`.
 - `patch-app.mjs` swaps these into the built app, whose own source is not in this repository.
 
 The data in `../map-data` is already made. To make it again, run `make-world.py`, then `make-tiles.mjs`.

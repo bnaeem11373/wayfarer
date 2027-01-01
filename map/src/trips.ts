@@ -95,8 +95,8 @@ export async function stopAt(place: Place, month: string, known: Known, base: st
   return at && { ...place, ...at, month };
 }
 
-/** `takeoff` starts the route at home, `back` flies home again after every trip. */
-export async function stopsOf(visits: Visit[], home: Stop | null, { takeoff, back }: { takeoff: boolean; back: boolean }, known: Known, base: string): Promise<Stop[]> {
+/** `takeoff` starts the route at home, `back` flies home again after every trip, `most` is how many stops a film can hold. */
+export async function stopsOf(visits: Visit[], home: Stop | null, { takeoff, back, most = 70 }: { takeoff: boolean; back: boolean; most?: number }, known: Known, base: string): Promise<Stop[]> {
   const found = await Promise.all(visits.map(async ({ key, month, places }): Promise<Stop[]> => {
     // Your own country without any city is simply being home.
     if (home?.city && key === home.key && !places.length) return [home];
@@ -104,7 +104,7 @@ export async function stopsOf(visits: Visit[], home: Stop | null, { takeoff, bac
     return real.length ? real : [{ key, month }];
   }));
   // A long history keeps one stop per trip, so the film stays short enough to watch.
-  const trips = found.flat().length > 70 ? found.map((list) => list.slice(0, 1)) : found;
+  const trips = found.flat().length > most ? found.map((list) => list.slice(0, 1)) : found;
   // When home is a whole country, a trip inside it needs no extra flight home.
   const isHome = (s?: Stop) => !!home && !!s && (home.city ? samePlace(s, home) : s.key === home.key);
   const stops = trips.flatMap((list, i) => (home && back && !isHome(list[list.length - 1]) && !isHome(trips[i + 1]?.[0]) ? [...list, home] : list));

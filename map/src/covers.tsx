@@ -5,7 +5,7 @@
 import type * as ReactTypes from 'react';
 import shapes from './shapes.json';
 
-interface Cover {
+export interface Cover {
   id: string;
   name: string;
   /** The achievement that unlocks it. Without one the cover is free. */
