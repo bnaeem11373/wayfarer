@@ -413,7 +413,7 @@ export const patchHomeList = (code, file) => newest(code, 'home', file) ?? `impo
 ])}`;
 
 /** The profile card gets a button to edit it, and the pencil sits on the photo it belongs to. */
-export const patchEditButton = (code) => (code.includes('"Edit profile"') ? code : swapAll(code, 'The App file', [
+export const patchEditButton = (code) => (code.includes('"Edit profile"') || /\.\/me-\w+\.js/.test(code) ? code : swapAll(code, 'The App file', [
   ['onFiles:e4=>O2(e4[0]),style:{cursor:`pointer`,flexShrink:0}', 'onFiles:e4=>O2(e4[0]),style:{cursor:`pointer`,flexShrink:0,position:`relative`}'],
   ['children:d2.bio||`Add a short bio`})]})]}),', 'children:d2.bio||`Add a short bio`})]}),(0,L.jsxs)(`button`,{"aria-label":"Edit profile",onClick:()=>{P(`tap`);l2(true)},style:{alignSelf:`flex-start`,flexShrink:0,height:36,minWidth:36,padding:window.innerWidth<350?0:`0 12px`,justifyContent:`center`,display:`inline-flex`,alignItems:`center`,gap:6,borderRadius:999,border:`1.5px solid ${o2.accent}`,background:`transparent`,color:o2.ink,fontSize:13,fontWeight:700,cursor:`pointer`},children:[(0,L.jsx)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2.2,strokeLinecap:`round`,strokeLinejoin:`round`,"aria-hidden":true,children:(0,L.jsx)(`path`,{d:`M4 20h4L19 9l-4-4L4 16z`})}),window.innerWidth<350?null:`Edit`]})]}),'],
 ]));
@@ -424,3 +424,19 @@ export const patchEditPage = (code) => (code.includes('`Not set`') ? code : swap
   ['(0,v.jsxs)(`div`,{style:{flex:1,minHeight:0},children:[(0,v.jsx)(`div`,{style:{fontSize:12,color:x2.muted,marginBottom:6},children:`Pin up to 3 badges`})', '(0,v.jsxs)(`div`,{style:{flexShrink:0},children:[(0,v.jsx)(`div`,{style:{fontSize:12,color:x2.muted,marginBottom:6},children:`Pin up to 3 badges`})'],
   ['children:e3.name},e3.id)})})]}),(0,v.jsxs)(`div`,{style:{display:`flex`,gap:8},children:[(0,v.jsx)(`button`,{onClick:()=>{M2(S2),', 'children:e3.name},e3.id)})})]})]}),(0,v.jsxs)(`div`,{style:{display:`flex`,gap:8,flexShrink:0},children:[(0,v.jsx)(`button`,{onClick:()=>{M2(S2),'],
 ]));
+
+/** The Me tab from me.tsx. Editing, the photo and its cropping stay the app's own. */
+export const patchMe = (code, file) => {
+  const again = newest(code, 'me', file);
+  if (again) return again;
+  const cut = (from, to) => { const a = code.indexOf(from), b = code.indexOf(to, a); if (a < 0 || b < 0 || code.indexOf(from, a + 1) >= 0) throw new Error(`The App file does not have: ${from.slice(0, 60)}`); return [a, b]; };
+  const [p1, p2] = cut('(0,L.jsxs)(A,{ariaLabel:d2.avatar?', ',(0,L.jsxs)(`div`,{style:{flex:1,minWidth:0}');
+  const photo = code.slice(p1, p2).replace('size:72', 'size:__size');
+  const [a, b] = cut('(0,L.jsxs)(`div`,{className:`wf-glass`,style:{borderRadius:24,padding:16,display:`flex`,flexDirection:`column`,gap:12,position:`relative`}', ']})}function gn({');
+  code = `${code.slice(0, a)}(0,L.jsx)(__me.Me,{t:o2,state:a2,name:p2,continents:h2,badges:_2,cover:S2,newThisYear:C2,problem:w2,go:e3,photo:__size=>${photo}})${code.slice(b)}`;
+  const buttons = '_2===`me`&&!w2&&(0,L.jsx)(__me.MeButtons,{t:t2,onShare:()=>C2(true),onEdit:()=>{T2(true),D2(e4=>e4+1)}})';
+  const menu = code.split('(0,L.jsx)(Hn,{t:t2,name:s(e3)');
+  if (menu.length !== 3) throw new Error('The App file does not have both account menus');
+  code = `${menu[0]}${buttons},(0,L.jsx)(Hn,{t:t2,name:s(e3)${menu[1].replace(/children:$/, `children:[${buttons},`)}(0,L.jsx)(Hn,{t:t2,name:s(e3)${menu[2].replace('onLogout:()=>{Qe()}})', 'onLogout:()=>{Qe()}})]')}`;
+  return `import{makeMe as __makeMe}from"./${file}";${code};var __me=__makeMe({React:I,headingFont:f,nameOf:g,sound:P,PassportCard:__PassportCard});`;
+};

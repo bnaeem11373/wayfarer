@@ -3,7 +3,7 @@ import type * as ReactTypes from 'react';
 import type { Cover } from './covers';
 import type { AppTheme } from './palettes';
 
-interface Props { cover: Cover; name: string; stamps: number; t: AppTheme; onOpen(): void }
+interface Props { cover: Cover; name: string; stamps: number; t: AppTheme; onOpen(): void; /** Half the width of the screen, with the words beside the passport. */ small?: boolean }
 type Motion = typeof DeviceOrientationEvent & { requestPermission?(): Promise<'granted' | 'denied'> };
 
 const MAX = 16; // degrees
@@ -14,7 +14,7 @@ let allowed = false, refused = false;
 
 export function makePassportCard(React: typeof ReactTypes, CoverArt: ReactTypes.ComponentType<{ cover: Cover; name: string; width?: number }>, headingFont: string) {
   const { useEffect, useLayoutEffect, useRef, useState } = React;
-  return function PassportCard({ cover, name, stamps, t, onOpen }: Props) {
+  return function PassportCard({ cover, name, stamps, t, onOpen, small }: Props) {
     const room = useRef<HTMLButtonElement>(null), book = useRef<HTMLSpanElement>(null), light = useRef<HTMLSpanElement>(null);
     const [{ width, row }, setSize] = useState({ width: 0, row: false });
     const [ask, setAsk] = useState(false);
@@ -26,6 +26,7 @@ export function makePassportCard(React: typeof ReactTypes, CoverArt: ReactTypes.
       const fit = () => {
         // On a short phone the line goes beside the passport.
         const w = el.clientWidth, h = el.clientHeight, row = h < 210;
+        if (small) { setSize({ row: true, width: Math.max(44, Math.min(w * 0.46, (h - 22) / 1.4, 120)) }); return; }
         setSize({ row, width: Math.max(60, Math.min(w - (row ? 190 : 96), (h - (row ? 26 : 74)) / 1.4, 300)) });
       };
       fit();
@@ -80,7 +81,7 @@ export function makePassportCard(React: typeof ReactTypes, CoverArt: ReactTypes.
           onPointerCancel={() => { hand.current.on = false; }}
           onClick={(e) => { if (e.detail && hand.current.moved) { hand.current.moved = false; return; } onOpen(); }}
           style={{
-            flex: 1, minWidth: 0, display: 'flex', flexDirection: row ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: row ? 22 : 12, padding: 8, borderRadius: 24, border: `1px solid ${cover.foil}66`,
+            flex: 1, minWidth: 0, display: 'flex', flexDirection: row ? 'row' : 'column', alignItems: 'center', justifyContent: 'center', gap: small ? 12 : row ? 22 : 12, padding: 8, borderRadius: small ? 20 : 24, border: `1px solid ${cover.foil}66`,
             background: `radial-gradient(circle at 50% 42%, ${cover.foil}38, transparent 62%), ${t.surface}`, cursor: 'pointer', overflow: 'hidden', perspective: 900, touchAction: 'none', userSelect: 'none', WebkitUserSelect: 'none',
           }}>
           <span ref={book} style={{ position: 'relative', display: 'block', width, height: width * 1.4, flexShrink: 0, willChange: 'transform' }}>
@@ -89,14 +90,19 @@ export function makePassportCard(React: typeof ReactTypes, CoverArt: ReactTypes.
               <span ref={light} style={{ position: 'absolute', inset: '-40% -60%', willChange: 'transform', background: `linear-gradient(112deg, transparent 38%, ${t.visited}3d 44%, rgba(255,255,255,.34) 50%, ${t.accent}52 56%, transparent 62%)` }} />
             </span>
           </span>
-          <span style={{ position: 'relative', zIndex: 1, textAlign: row ? 'left' : 'center', fontFamily: headingFont, fontSize: row ? 24 : 20, lineHeight: row ? '28px' : '24px', fontWeight: 800, color: t.ink }}>
+          {small ? (
+            <span style={{ position: 'relative', zIndex: 1, textAlign: 'left', fontFamily: headingFont, fontSize: 16, lineHeight: 1.2, fontWeight: 800, color: t.ink, paddingTop: ask ? 34 : 0 }}>
+              {stamps}<br />{stamps === 1 ? 'stamp' : 'stamps'}
+              <span style={{ display: 'block', marginTop: 5, fontSize: 12, fontWeight: 700, color: t.visited }}>Open ›</span>
+            </span>
+          ) : <span style={{ position: 'relative', zIndex: 1, textAlign: row ? 'left' : 'center', fontFamily: headingFont, fontSize: row ? 24 : 20, lineHeight: row ? '28px' : '24px', fontWeight: 800, color: t.ink }}>
             {stamps} {stamps === 1 ? 'stamp' : 'stamps'}<span style={{ display: row ? 'block' : 'inline', fontSize: 13, lineHeight: '18px', fontWeight: 600, color: t.muted }}>{row ? '' : ' · '}Tap to open</span>
-          </span>
+          </span>}
         </button>
         {ask && (
-          <button type="button" onClick={allow} aria-label="Tilt with phone" style={{ position: 'absolute', zIndex: 2, top: 10, right: 10, width: 48, height: 52, padding: 0, borderRadius: 12, border: `1px solid ${t.line}`, background: t.surface, color: t.ink, fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
+          <button type="button" onClick={allow} aria-label="Tilt with phone" style={{ position: 'absolute', zIndex: 2, top: small ? 7 : 10, right: small ? 7 : 10, width: small ? 36 : 48, height: small ? 36 : 52, padding: 0, borderRadius: 12, border: `1px solid ${t.line}`, background: t.surface, color: t.ink, fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3 }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="8" y="4" width="8" height="16" rx="2" transform="rotate(14 12 12)" /><path d="M3.5 9v6M20.5 9v6" /></svg>
-            Tilt
+            {!small && 'Tilt'}
           </button>
         )}
       </div>
