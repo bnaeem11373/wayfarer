@@ -25,7 +25,7 @@ const hash = (...parts) => createHash('sha256').update(parts.join('\0')).digest(
 const list = () => fs.readdirSync(assets);
 
 // 1. Map files
-const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers)-/.test(f));
+const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|chunk)-/.test(f));
 const libDir = path.join(here, 'node_modules/maplibre-gl');
 const worker = (await transform(fs.readFileSync(path.join(libDir, 'dist/maplibre-gl-worker.mjs'), 'utf8'), { minify: true, target: 'es2022', format: 'esm', legalComments: 'inline' })).code;
 const workerFile = `map-worker-${hash(worker)}.js`;

@@ -5,8 +5,9 @@
 import type * as ReactTypes from 'react';
 import type { AppTheme } from './palettes';
 import { makeReplay } from './Replay';
+import { makeRoutePlanner, type Plan } from './RoutePlanner';
 import { findCities, plain, type City } from './search';
-import { hasCity, isPlanned, monthName, routeOf, spotsOf, type Spot, type Stop, type Trip } from './trips';
+import { hasCity, isPlanned, monthName, inOrder, spotsOf, stopsOf, visitsOf, type Spot, type Stop, type Trip } from './trips';
 import type { MapState, Status, View, WorldMap } from './worldmap';
 import world from './states.json';
 
@@ -62,12 +63,23 @@ engine().catch(() => {});
 fetch(WORKER).catch(() => {});
 const states = world as unknown as State[];
 const stateName = (code: string) => states.find((s) => s[1].toLowerCase() === code)?.[0] ?? '';
+const PLAN_KEY = 'wayfarer.replay-route.';
+const readPlan = (who: string): Plan => {
+  const plan: Plan = { order: [], off: [], home: true };
+  try {
+    const saved = JSON.parse(localStorage.getItem(PLAN_KEY + who) ?? '{}');
+    if (Array.isArray(saved.order)) plan.order = saved.order;
+    if (Array.isArray(saved.off)) plan.off = saved.off;
+    if (saved.home === false) plan.home = false;
+  } catch { /* an unreadable plan starts over */ }
+  return plan;
+};
 const NO_TRIPS = {}, NONE: string[] = [];
 
 export function makeMapScreen(deps: MapScreenDeps) {
   const { React, nameOf, TripSheet, DailyChallenge, LegendChip, MarkButton, sound } = deps;
   const { useCallback, useEffect, useMemo, useRef, useState } = React;
-  const Replay = makeReplay(React);
+  const Replay = makeReplay(React), RoutePlanner = makeRoutePlanner(React);
 
   return function MapScreen() {
     const state = deps.useStore();
@@ -87,6 +99,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
     const [friendsOpen, setFriendsOpen] = useState(false);
     const [hide, setHide] = useState({ you: false, both: false, them: false });
     const [route, setRoute] = useState<Stop[] | null>(null);
+    const [plan, setPlan] = useState<Plan | null>(null);
     const [message, setMessage] = useState('');
     const [query, setQuery] = useState('');
     const [cities, setCities] = useState<City[]>([]);
@@ -129,7 +142,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
 
     const now: MapState = {
       theme: t, view, statusOf, pins, found, cities: cityPins, states: myStates,
-      selected: picked && !picked.state ? picked.code : null, selectedState: picked?.state ?? null, paused: !!picked || !!tripFor || dailyOpen,
+      selected: picked && !picked.state ? picked.code : null, selectedState: picked?.state ?? null, paused: !!picked || !!tripFor || dailyOpen || !!plan,
     };
     const latest = useRef(now);
     latest.current = now;
@@ -225,11 +238,22 @@ export function makeMapScreen(deps: MapScreenDeps) {
       else await deps.places.saveTripAt(code, index, { ...trip, cities });
       sound('tap');
     };
-    const startReplay = async () => {
+    const who = state.user?.handle ?? 'guest', home = state.profile?.home ?? '';
+    const visits = useMemo(() => visitsOf(state), [state.visited, state.stampOrder, allTrips]);
+    const openRoute = () => {
       sound('tap');
-      const stops = await routeOf(state, state.profile?.home ?? '', deps.knownCities, BASE);
-      if (!stops.some((s) => state.visited.includes(s.key))) { setFriendsOpen(false); setMessage('Mark a country as traveled first. Then watch your trips fly by.'); return; }
-      setPicked(null); setPinId(null); setFound(null); setFriendId(null); setFriendsOpen(false); setQuery(''); setView('3d'); setRoute(stops);
+      if (!visits.length) { setFriendsOpen(false); setMessage('Mark a country as traveled first. Then watch your trips fly by.'); return; }
+      setPicked(null); setPinId(null); setFound(null); setFriendId(null); setFriendsOpen(false); setQuery(''); setRoute(null); setPlan(readPlan(who));
+    };
+    const changePlan = (next: Plan) => {
+      setPlan(next);
+      try { localStorage.setItem(PLAN_KEY + who, JSON.stringify(next)); } catch { /* full or private storage: the order still works now */ }
+    };
+    const startReplay = async () => {
+      if (!plan) return;
+      sound('tap');
+      const stops = await stopsOf(inOrder(visits, plan.order).filter((v) => !plan.off.includes(v.id)), plan.home ? home : '', deps.knownCities, BASE);
+      setView('3d'); setPlan(null); setRoute(stops);
     };
     const count = (test: (code: string) => boolean, list: string[]) => list.filter(test).length;
     const shared = theirs ? count((c) => theirs.includes(c), state.visited) : 0;
@@ -252,6 +276,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
 
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' }}>
+        {plan && <RoutePlanner t={t} visits={visits} plan={plan} home={home} nameOf={nameOf} sound={sound} headingFont={deps.headingFont} onChange={changePlan} onStart={startReplay} onClose={() => setPlan(null)} />}
         {tripFor && <TripSheet code={tripFor} onClose={() => setTripFor(null)} />}
 
         {!route && <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 16px 8px' }}>
@@ -315,7 +340,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
 
           {route && map.current && (
             <Replay t={t} map={map.current} stops={route} visited={state.visited} name={state.user?.handle ? `@${state.user.handle}` : ''} miles={state.settings?.units === 'mi'}
-              nameOf={nameOf} continentOf={(key: string) => deps.countries.find((c) => c.code === key)?.continent} save={deps.saveFile} sound={sound} headingFont={deps.headingFont} onClose={() => setRoute(null)} />
+              nameOf={nameOf} continentOf={(key: string) => deps.countries.find((c) => c.code === key)?.continent} save={deps.saveFile} sound={sound} headingFont={deps.headingFont} onEdit={openRoute} onClose={() => setRoute(null)} />
           )}
 
           {!route && <><div style={{ position: 'absolute', left: 12, right: 12, bottom: 12, display: 'flex', alignItems: 'flex-end', gap: 8, zIndex: 3, pointerEvents: 'none' }}>
@@ -337,7 +362,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
           </div>
 
           <div style={{ position: 'absolute', left: 12, top: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, zIndex: 4 }}>
-            <button onClick={startReplay} style={pill(false)}>
+            <button onClick={openRoute} style={pill(false)}>
               <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
               Replay trips
             </button>

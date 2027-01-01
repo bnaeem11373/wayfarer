@@ -18,6 +18,7 @@ interface Props {
   save(name: string, file: Blob): Promise<void>;
   sound(name: string): void;
   headingFont: string;
+  onEdit(): void;
   onClose(): void;
 }
 
@@ -104,9 +105,10 @@ export function makeReplay(React: typeof ReactTypes) {
           </div>
           <div style={{ height: 3, borderRadius: 2, background: t.line }}><div style={{ height: 3, borderRadius: 2, background: t.visited, width: `${titles.progress * 100}%`, transition: 'width 300ms' }} /></div>
           {phase === 'done' && (
-            <div style={{ display: 'flex', gap: 8, pointerEvents: 'auto' }}>
-              {videoType() && <button onClick={share} disabled={!video} style={{ ...button(true), flex: 1.4, opacity: video ? 1 : 0.6 }}>{note || (video ? 'Share video' : 'Making video…')}</button>}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, pointerEvents: 'auto' }}>
+              {videoType() && <button onClick={share} disabled={!video} style={{ ...button(true), flex: '1 0 100%', opacity: video ? 1 : 0.6 }}>{note || (video ? 'Share video' : 'Making video…')}</button>}
               <button onClick={() => { setNote(''); setRound((n) => n + 1); }} style={button(false)}>Watch again</button>
+              <button onClick={p.onEdit} style={button(false)}>Change order</button>
               <button onClick={p.onClose} style={{ ...button(false), flex: 0.7 }}>Done</button>
             </div>
           )}
