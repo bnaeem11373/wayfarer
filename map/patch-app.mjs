@@ -30,6 +30,23 @@ export async function updateApp(code, screenFile) {
   return squeeze(s.toString());
 }
 
+/** Puts in the opening screen. Later builds only point to its newest file. */
+export function patchSplash(code, splashFile) {
+  if (/splash-\w+\.js/.test(code)) return code.replace(/splash-\w+\.js/, splashFile);
+  const s = new MagicString(code);
+  let screens = 0, icons = 0;
+  for (const node of parsed(code).body) {
+    if (node.type !== 'FunctionDeclaration') continue;
+    const text = code.slice(node.start, node.end);
+    if (node.id.name === 'V' && text.includes('theme-color')) icons++;
+    if (!text.includes('wf-splash-word')) continue;
+    s.overwrite(node.start, node.end, `var ${node.id.name}=__makeSplash({React:I,useStore:n,themeOf:v,headingFont:f,prepare:()=>V()});`); screens++;
+  }
+  if (screens !== 1 || icons !== 1) throw new Error(`The opening screen is not the one this was written for (${screens}, ${icons})`);
+  s.prepend(`import{makeSplash as __makeSplash}from"./${splashFile}";`);
+  return s.toString();
+}
+
 /** Replaces the list of passport covers and the drawing of a cover. Everything else in that file stays. */
 export async function patchCovers(code, coversFile) {
   if (/covers-\w+\.js/.test(code)) return code.replace(/covers-\w+\.js/, coversFile);
