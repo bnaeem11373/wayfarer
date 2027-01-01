@@ -263,7 +263,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
       sound('tap');
       const homeStop = home && (await stopAt(home, '', deps.knownCities, BASE) ?? { key: home.key, month: '' });
       const stops = await stopsOf(inOrder(allVisits(visits, plan, home), plan.order).filter((v) => !plan.off.includes(v.id)), homeStop, { takeoff: plan.home, back: plan.back }, deps.knownCities, BASE);
-      setFilm({ title: plan.title.trim(), dates: plan.dates, end: homeStop ?? stops[stops.length - 1] });
+      setFilm({ title: plan.title.trim(), dates: plan.dates, end: homeStop ? { ...homeStop, home: true } : stops[stops.length - 1] });
       setView('3d'); setPlan(null); setRoute(stops);
     };
     const count = (test: (code: string) => boolean, list: string[]) => list.filter(test).length;
