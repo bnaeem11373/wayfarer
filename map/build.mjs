@@ -7,7 +7,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
+import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchLandmarkList, patchLandmarks, patchLandmarkSpots, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
@@ -25,8 +25,8 @@ const hash = (...parts) => createHash('sha256').update(parts.join('\0')).digest(
 const list = () => fs.readdirSync(assets);
 
 // 1. Files made here
-const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts', 'photo-links': 'photo-links.ts', social: 'social.tsx' };
-const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|photo-links|social|chunk)-/.test(f));
+const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts', 'photo-links': 'photo-links.ts', social: 'social.tsx', landmarks: 'landmarks.ts' };
+const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|photo-links|social|landmarks|chunk)-/.test(f));
 const libDir = path.join(here, 'node_modules/maplibre-gl');
 const worker = (await transform(fs.readFileSync(path.join(libDir, 'dist/maplibre-gl-worker.mjs'), 'utf8'), { minify: true, target: 'es2022', format: 'esm', legalComments: 'inline' })).code;
 const workerFile = `map-worker-${hash(worker)}.js`;
@@ -54,15 +54,15 @@ const changed = {
   [appFile]: async (app) => {
     app = patchSplash(app, made.splash);
     app = /map-screen-\w+\.js/.test(app) ? await updateApp(app, made['map-screen']) : await patchApp(app, made['map-screen']);
-    return patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links']));
+    return patchLandmarkSpots(patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links'])), made.landmarks);
   },
   [fileOf('FlipBook')]: async (c) => patchPages(await patchCovers(c, made.covers)),
   [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
   [fileOf('cloud')]: (c) => patchCloud(c, made['photo-links']),
   [fileOf('busy')]: (c) => patchGames(c, made.games),
-  [fileOf('backend')]: async (c) => patchSaveTrip(await patchBackend(c, made.countries)),
+  [fileOf('backend')]: async (c) => patchLandmarks(patchSaveTrip(await patchBackend(c, made.countries)), made.landmarks),
   [fileOf('moderation')]: patchStore,
-  [fileOf('PlacesView')]: async (c) => patchStamps(await patchPlaces(c, made.parts)),
+  [fileOf('PlacesView')]: async (c) => patchLandmarkList(patchStamps(await patchPlaces(c, made.parts)), made.landmarks),
   [fileOf('FriendsView')]: (c) => patchFriends(c, made.social, from),
   [fileOf('CalendarView')]: async (c) => patchTripStatus(await patchCalendar(c, made.social, from)),
   [fileOf('FeedView')]: (c) => patchFeed(c, made.social, from),
@@ -92,5 +92,5 @@ fs.writeFileSync(index, swap(fs.readFileSync(index, 'utf8')));
 fs.writeFileSync(path.join(out, 'version.txt'), String(Date.now()));
 
 const size = (f) => `${Math.round(fs.statSync(path.join(assets, f)).size / 1024)} KB`;
-for (const f of list().filter((f) => /^(App|map-screen|worldmap|map-worker|covers|splash|games|parts|stats|social|countries|us-shapes|backend|moderation|PlacesView|FlipBook|PassportView)-.*js$/.test(f))) console.log(f, size(f));
+for (const f of list().filter((f) => /^(App|map-screen|worldmap|map-worker|covers|splash|games|parts|stats|social|landmarks|countries|us-shapes|backend|moderation|PlacesView|FlipBook|PassportView)-.*js$/.test(f))) console.log(f, size(f));
 console.log('renamed', names.size, 'files');

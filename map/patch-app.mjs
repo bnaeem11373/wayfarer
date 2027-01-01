@@ -375,3 +375,24 @@ export const patchSaveTrip = (code) => (code.includes('.booked') ? code : swapAl
   ['notes:n2.notes.slice(0,280)}', 'notes:n2.notes.slice(0,280),...typeof n2.booked==`boolean`&&{booked:n2.booked}}'],
   ['(r3[t2]=o2,c2=t2)', '(r3[t2]={...typeof r3[t2].booked==`boolean`&&{booked:r3[t2].booked},...o2},c2=t2)'],
 ]));
+
+const newest = (code, name, file) => (new RegExp(`\\./${name}-\\w+\\.js`).test(code) ? code.replace(new RegExp(`\\./${name}-\\w+\\.js`, 'g'), `./${file}`) : null);
+/** 100 more landmarks at the end of the app's own list. */
+export const patchLandmarks = (code, file) => newest(code, 'landmarks', file) ?? `import{moreLandmarks as __moreLandmarks}from"./${file}";${swapAll(code, 'The data file', [
+  ['p(`waitangi`,`Waitangi Treaty Grounds`,`Bay of Islands`,`nz`,`Oceania`,`built`)]', 'p(`waitangi`,`Waitangi Treaty Grounds`,`Bay of Islands`,`nz`,`Oceania`,`built`),...__moreLandmarks.map(e=>p(...e))]'],
+])}`;
+/** Where landmarks are on the map. The daily question picks a country first, so that the many in the USA do not come up more often. */
+export const patchLandmarkSpots = (code, file) => newest(code, 'landmarks', file) ?? `import{moreSpots as __moreSpots}from"./${file}";${swapAll(code, 'The App file', [
+  ['var dn={eiffel:', 'var dn={...__moreSpots,eiffel:'],
+  ['a3=oe(e4,n2)[0],o3=Array.from(r2)', 'c3=oe([...new Set(e4.map(e5=>e5.country))],n2)[0],a3=oe(e4.filter(e5=>e5.country===c3),n2)[0],o3=Array.from(r2)'],
+])}`;
+/** The list of landmarks: a button for the USA and a field to search. */
+export const patchLandmarkList = (code, file) => newest(code, 'landmarks', file) ?? `import{LANDMARK_GROUPS as __groups,landmarkFits as __fits}from"./${file}";${swapAll(code, 'The places file', [
+  ['[p2,m2]=(0,x.useState)(null),h2=new Set(e2.landmarks??[])', '[p2,m2]=(0,x.useState)(null),[__q,__setQ]=(0,x.useState)(``),h2=new Set(e2.landmarks??[])'],
+  ['d.filter(e3=>r2===`All`||e3.region===r2)', 'd.filter(e3=>__fits(e3,r2,__q,s(e3.country)))'],
+  ['(0,S.jsx)(`div`,{style:{display:`flex`,gap:6},children:[`All`,...u].map(e3=>(0,S.jsx)(`button`,{onClick:()=>{i2(e3),l2(0)},style:{flex:e3===`All`?.7:1,height:32,padding:0,',
+    '(0,S.jsx)(`input`,{value:__q,onChange:e3=>__setQ(e3.target.value),placeholder:`Search landmarks`,"aria-label":`Search landmarks`,type:`search`,autoComplete:`off`,autoCorrect:`off`,spellCheck:false,enterKeyHint:`search`,name:`wf-landmark-search`,style:{height:40,flexShrink:0,borderRadius:12,border:`1px solid ${n2.line}`,background:n2.surface,color:n2.ink,padding:`0 12px`,fontSize:16,width:`100%`,boxSizing:`border-box`}}),(0,S.jsx)(`div`,{role:`group`,"aria-label":`Part of the world`,className:`wf-scroll`,style:{display:`flex`,gap:6,overflowX:`auto`,flexShrink:0,margin:`0 -16px`,padding:`0 16px`},children:__groups.map(e3=>(0,S.jsx)(`button`,{"aria-pressed":r2===e3,onClick:()=>{i2(e3),l2(0)},style:{flex:`none`,height:34,padding:`0 13px`,'],
+  ['children:e3===`Americas`?`Amer.`:e3===`Oceania`?`Ocea.`:e3},e3))', 'children:e3},e3))'],
+  ['children:[e3.place,`, `,s(e3.country)]', 'children:[e3.place,`, `,e3.country===`us`?`USA`:s(e3.country)]'],
+  ['overscrollBehavior:`contain`},children:y2.map((e3,t2)=>{let r3=h2.has(e3.id)', 'overscrollBehavior:`contain`},children:!y2.length?(0,S.jsx)(`div`,{style:{padding:`24px 0`,textAlign:`center`,fontSize:14,color:n2.muted},children:`No landmark found. Try a city, state or country.`}):y2.map((e3,t2)=>{let r3=h2.has(e3.id)'],
+])}`;
