@@ -5,7 +5,7 @@ import { makeMeGlobe } from './me-globe';
 import type { AppTheme } from './palettes';
 
 interface Badge { id: string; name: string; cur: number; goal: number }
-interface State { visited: string[]; landmarks?: string[]; user?: { handle?: string } | null; profile: { home?: string; bio?: string; pinned: string[] } }
+interface State { visited: string[]; landmarks?: string[]; user?: { handle?: string } | null; profile: { home?: string; bio?: string } }
 interface Props {
   t: AppTheme; state: State; name: string; continents: number; badges: Badge[]; cover: Cover; newThisYear: number;
   photo(size: number): ReactTypes.ReactNode; problem: string;
@@ -62,7 +62,6 @@ export function makeMe({ React, headingFont, nameOf, sound, PassportCard }: Deps
     }, []);
     const tiny = high < 470, small = high < 560;
     const countries = state.visited.length, landmarks = state.landmarks?.length ?? 0, done = badges.filter((b) => b.cur >= b.goal);
-    const pinned = state.profile.pinned.map((id) => done.find((b) => b.id === id)).filter((b): b is Badge => !!b).slice(0, 3);
     const home = state.profile.home === 'us' ? 'USA' : state.profile.home ? nameOf(state.profile.home) : '';
     const goals = goalsOf(countries, landmarks, badges.find((b) => b.id === 'lm-all')?.goal ?? 250).slice(0, 2);
     const shown = tiny ? [...goals].sort((a, b) => b.now / b.of - a.now / a.of).slice(0, 1) : goals;
@@ -88,11 +87,6 @@ export function makeMe({ React, headingFont, nameOf, sound, PassportCard }: Deps
           <div style={{ ...clip, fontSize: 13, color: t.muted, marginTop: 2 }}>@{state.user?.handle}{home && ` · Home: ${home}`}{!tiny && <> · <b style={{ color: t.visited }}>{Math.round((countries / 195) * 100)}% of the world</b></>}</div>
           {state.profile.bio && <div style={{ ...clip, fontSize: 13, color: t.ink, marginTop: 3 }}>{state.profile.bio}</div>}
           {problem && <div role="alert" style={{ fontSize: 12, color: t.ink, marginTop: 3 }}>{problem}</div>}
-          {pinned.length > 0 && !small && (
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 6, marginTop: 7 }}>
-              {pinned.map((b) => <span key={b.id} style={{ ...clip, maxWidth: '33%', fontSize: 11, fontWeight: 700, color: t.ink, padding: '4px 11px', borderRadius: 999, border: `1px solid ${t.visited}`, background: t.surface }}>{b.name}</span>)}
-            </div>
-          )}
         </div>
         <div className="wf-glass" style={{ ...glass, display: 'flex', padding: tiny ? '6px 4px' : '10px 4px' }}>
           {([[countries, 'Countries'], [continents, 'Continents'], [landmarks, 'Landmarks'], [done.length, 'Badges']] as const).map(([n, label]) => (

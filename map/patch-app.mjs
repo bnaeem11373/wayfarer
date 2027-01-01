@@ -435,6 +435,15 @@ export const patchRing = (code) => (code.includes('__ring') ? code : swapAll(cod
   ['(0,v.jsxs)(`div`,{children:[(0,v.jsx)(`div`,{style:{fontSize:12,color:x2.muted,marginBottom:6},children:`Color`}),(0,v.jsx)(`div`,{style:{display:`flex`,gap:10},children:y.map(e3=>(0,v.jsx)(`button`,{"aria-label":`Color ${e3}`,"aria-pressed":j2.color===e3,onClick:()=>M2(t3=>({...t3,color:e3})),style:{width:32,height:32,borderRadius:`50%`,background:e3,border:`3px solid ${j2.color===e3?x2.ink:`transparent`}`,cursor:`pointer`}},e3))})]}),', ''],
 ]));
 
+/** No badges to pin: they all have their place under Awards. */
+export const patchPins = (code) => {
+  if (!code.includes('`Pin up to 3 badges`')) return code;
+  const from = ',(0,v.jsxs)(`div`,{style:{flexShrink:0},children:[(0,v.jsx)(`div`,{style:{fontSize:12,color:x2.muted,marginBottom:6},children:`Pin up to 3 badges`})', to = 'children:e3.name},e3.id)})})]})';
+  const a = code.indexOf(from), b = code.indexOf(to, a);
+  if (a < 0 || b < 0) throw new Error('The pinned badges are not where they were');
+  return code.slice(0, a) + code.slice(b + to.length);
+};
+
 /** The Me tab from me.tsx. Editing, the photo and its cropping stay the app's own. */
 export const patchMe = (code, file) => {
   const again = newest(code, 'me', file);
