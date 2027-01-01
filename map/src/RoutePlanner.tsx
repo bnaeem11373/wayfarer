@@ -22,9 +22,10 @@ export interface Plan {
   title: string;
 }
 
-export const allVisits = (visits: Visit[], plan: Plan, home: Place | null): Visit[] => [
+/** `anywhere` keeps added stops in countries you have not been to. Only the owner of the app can add those. */
+export const allVisits = (visits: Visit[], plan: Plan, home: Place | null, anywhere = false): Visit[] => [
   ...visits,
-  ...plan.extra.filter((x) => x.key === home?.key || visits.some((v) => v.key === x.key)).map((x) => ({ ...x, month: '', places: [], extra: true })),
+  ...plan.extra.filter((x) => anywhere || x.key === home?.key || visits.some((v) => v.key === x.key)).map((x) => ({ ...x, month: '', places: [], extra: true })),
 ].map((v) => {
   const own = plan.places[v.id];
   return own ? { ...v, places: [...v.places.filter((p) => !own.off.includes(p.city!)), ...own.add] } : v;
@@ -34,6 +35,8 @@ interface Props {
   visits: Visit[];
   plan: Plan;
   home: Place | null;
+  /** Stops in any country, also where you have not been. */
+  anywhere: boolean;
   countries: { code: string; name: string }[];
   states: [name: string, code: string, lon: number, lat: number, ...rest: unknown[]][];
   findCities(query: string): Promise<City[]>;
@@ -48,7 +51,7 @@ const ROW = 58;
 
 export function makeRoutePlanner(React: typeof ReactTypes) {
   const { useEffect, useRef, useState } = React;
-  return function RoutePlanner({ t, visits: own, plan, home, countries, states, findCities, nameOf, sound, headingFont, onChange, onStart, onClose }: Props) {
+  return function RoutePlanner({ t, visits: own, plan, home, anywhere, countries, states, findCities, nameOf, sound, headingFont, onChange, onStart, onClose }: Props) {
     const box = useRef<HTMLDivElement>(null), list = useRef<HTMLDivElement>(null);
     const [picking, setPicking] = useState<'stop' | 'home' | null>(null);
     /** The trip whose cities are open. */
@@ -61,7 +64,7 @@ export function makeRoutePlanner(React: typeof ReactTypes) {
       return () => { old = true; };
     }, [query]);
     const [fresh, setFresh] = useState('');
-    const visits = allVisits(own, plan, home);
+    const visits = allVisits(own, plan, home, anywhere);
     const rows = inOrder(visits, plan.order), ids = rows.map((v) => v.id);
     const [drag, setDrag] = useState<{ id: string; grab: number; top: number } | null>(null);
     const hand = useRef({ y: 0, ids, drag });
@@ -127,16 +130,16 @@ export function makeRoutePlanner(React: typeof ReactTypes) {
       ['A to Z', sorted([...own].sort((a, b) => nameOf(a.key).localeCompare(nameOf(b.key)) || a.month.localeCompare(b.month)))],
     ];
     /** What the search offers: countries, US states and cities. A stop is somewhere you have been, a trip stays in its country. */
-    const allowed = (key: string) => (edited ? key === edited.key : picking === 'home' || key === home?.key || own.some((v) => v.key === key));
+    const allowed = (key: string) => (edited ? key === edited.key : anywhere || picking === 'home' || key === home?.key || own.some((v) => v.key === key));
     const q = plain(query), choices: { place: Place; name: string; note: string }[] = [];
     const offer = (place: Place, note: string) => { if (allowed(place.key) && !choices.some((c) => samePlace(c.place, place))) choices.push({ place, name: place.city ?? nameOf(place.key), note }); };
     if (home && !edited && plain(home.city ?? nameOf(home.key)).includes(q)) offer(home, 'Home');
     if (!edited) countries.filter((c) => plain(c.name).includes(q)).sort((a, b) => Number(plain(b.name).startsWith(q)) - Number(plain(a.name).startsWith(q)) || a.name.localeCompare(b.name)).slice(0, q ? 6 : 300).forEach((c) => offer({ key: c.code }, ''));
     if (q || edited) states.filter((s) => s[1] !== 'DC' && (plain(s[0]).startsWith(q) || s[1].toLowerCase() === q)).sort((a, b) => a[0].localeCompare(b[0])).slice(0, q ? 4 : 60).forEach(([city, , lon, lat]) => offer({ key: 'us', city, lon, lat }, q ? 'US state' : ''));
     if (q) cities.filter((c) => allowed(c.key) && c.plain.startsWith(q)).slice(0, 14).forEach((c) => offer({ key: c.key, city: c.name, lon: c.lon, lat: c.lat }, edited ? c.state ?? '' : `${c.state ? `${c.state}, ` : ''}${nameOf(c.key)}`));
-    // New York is a state and a city. The city is what most people mean.
-    const isTheCity = (c: (typeof choices)[number]) => Number(!!c.place.city && c.note !== 'US state' && [q, `${q}city`].includes(plain(c.name)));
-    if (q) choices.sort((a, b) => isTheCity(b) - isTheCity(a));
+    // New York is a state and a city. The city is what most people mean. Brazil is also a town in Indiana: there it is the country.
+    const fits = (c: (typeof choices)[number]) => (!c.place.city && plain(c.name) === q ? 2 : Number(!!c.place.city && c.note !== 'US state' && [q, `${q}city`].includes(plain(c.name))));
+    if (q) choices.sort((a, b) => fits(b) - fits(a));
     const shut = () => { setPicking(null); setEditing(null); setQuery(''); };
     const choose = (place: Place) => {
       sound('tap');
@@ -146,7 +149,7 @@ export function makeRoutePlanner(React: typeof ReactTypes) {
     };
     const sheet = edited ? [nameOf(edited.key), 'Where the plane lands. Only for the replay.', 'Places in this trip']
       : picking === 'home' ? ['Choose your home', 'Only for the replay. Your profile stays the same.', 'Choose your home']
-      : ['Add a stop', 'Any country, state or city in the places you have been.', 'Add a stop'];
+      : ['Add a stop', anywhere ? 'Any country, state or city in the world.' : 'Any country, state or city in the places you have been.', 'Add a stop'];
     const chip = (on: boolean): ReactTypes.CSSProperties => ({ height: 34, padding: '0 12px', borderRadius: 999, border: `1px solid ${on ? t.accent : t.line}`, background: on ? t.accent : t.surface, color: on ? t.accentInk : t.ink, fontSize: 13, fontWeight: 600, cursor: 'pointer', flexShrink: 0 });
     const tick = (on: boolean) => (
       <span style={{ width: 24, height: 24, borderRadius: 8, border: `2px solid ${on ? t.visited : t.muted}`, background: on ? t.visited : 'transparent', display: 'grid', placeItems: 'center', flexShrink: 0 }}>
@@ -271,7 +274,7 @@ export function makeRoutePlanner(React: typeof ReactTypes) {
                   <span>{c.name}</span>{c.note && <span style={{ fontSize: 12, fontWeight: 600, color: c.note === 'Home' ? t.visited : t.muted, textAlign: 'right' }}>{c.note}</span>}
                 </button>
               ))}
-              {q && !choices.length && <div style={{ padding: 12, fontSize: 13, color: t.muted }}>No place matches "{query}"{picking === 'stop' ? ' in the countries you have been to' : ''}</div>}
+              {q && !choices.length && <div style={{ padding: 12, fontSize: 13, color: t.muted }}>No place matches "{query}"{picking === 'stop' && !anywhere ? ' in the countries you have been to' : ''}</div>}
             </div>
             {edited && <button onClick={shut} style={{ height: 48, flexShrink: 0, borderRadius: 14, border: 0, background: t.accent, color: t.accentInk, fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>Done</button>}
           </div>

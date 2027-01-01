@@ -12,6 +12,7 @@ The passport covers are drawn here too, one for each achievement that unlocks on
 - `src/passport-page.tsx` is the ID page inside the passport and the window for its photo. `passport-paper.ts` gives the paper a little of the cover's color and decides which stamps show a date (only countries with a dated trip).
 - `src/social.tsx` is the Social tab: the podium, you against a friend, the departures board and the postcards. `social-data.ts` works out what they show. Hearts on postcards need `server/supabase/migrations/0004_card_likes.sql`; without it the cards have no heart button. A trip still to come is a plan or confirmed (`booked` on the trip).
 - `src/me.tsx` and `src/me-globe.tsx` are the Me tab.
+- The replay lets the owner of the app add stops anywhere in the world. The server decides who that is: `owner: true` in the `app_metadata` of the account, which nobody can set for themselves.
 - `src/home.ts` counts the home country as traveled, everywhere but in the replay.
 - `src/landmarks.ts` has 100 more landmarks, half of them in the USA, and the spots on the map for all of the later ones.
 - `src/countries.json` and `us-shapes.json` are the outlines the app always had, packed smaller by `make-countries.mjs` and `make-us.mjs`.

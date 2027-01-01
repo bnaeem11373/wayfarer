@@ -53,7 +53,7 @@ const from = { cloud: fileOf('cloud'), places: fileOf('PlacesView'), moderation:
 const changed = {
   [appFile]: async (app) => {
     app = patchSplash(app, made.splash);
-    app = /map-screen-\w+\.js/.test(app) ? await updateApp(app, made['map-screen']) : await patchApp(app, made['map-screen']);
+    app = /map-screen-\w+\.js/.test(app) ? await updateApp(app, made['map-screen'], fileOf('cloud')) : await patchApp(app, made['map-screen'], fileOf('cloud'));
     return patchMe(patchEditButton(patchLandmarkSpots(patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links'])), made.landmarks)), made.me);
   },
   [fileOf('FlipBook')]: async (c) => patchEditPage(patchPages(await patchCovers(c, made.covers))),

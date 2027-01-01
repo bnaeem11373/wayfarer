@@ -46,6 +46,8 @@ export interface MapScreenDeps {
   friendName(friend: Friend): string;
   saveFile(name: string, file: Blob): Promise<void>;
   daily: { closeExpired(): boolean; read(): any; modeNames: Record<string, string> };
+  /** Asks the server if the person who is signed in owns the app. */
+  isOwner(): Promise<boolean>;
   /** True once when another screen asked for the country search to open. */
   takeFindRequest(): boolean;
   sound(name: string): void;
@@ -232,6 +234,15 @@ export function makeMapScreen(deps: MapScreenDeps) {
       else await deps.places.saveTripAt(code, index, { ...trip, cities });
       sound('tap');
     };
+    const [owner, setOwner] = useState(false), handle = state.user?.handle;
+    useEffect(() => setOwner(false), [handle]);
+    // Asked when the replay opens, so that the map itself never waits for it.
+    useEffect(() => {
+      if (!handle || !plan || owner) return;
+      let old = false;
+      deps.isOwner().then((yes) => { if (!old) setOwner(yes); }).catch(() => {});
+      return () => { old = true; };
+    }, [handle, !!plan]);
     const who = whoIs(state), home = homeOf(state, plan);
     const visits = useMemo(() => visitsOf(state), [state.visited, state.stampOrder, state.visitedAt, state.profile, allTrips]);
     const openRoute = () => {
@@ -248,10 +259,12 @@ export function makeMapScreen(deps: MapScreenDeps) {
       if (!plan) return;
       sound('tap');
       const homeStop = home && (await stopAt(home, '', deps.knownCities, BASE) ?? { key: home.key, month: '' });
-      const stops = await stopsOf(inOrder(allVisits(visits, plan, home), plan.order).filter((v) => !plan.off.includes(v.id)), homeStop, { takeoff: plan.home, back: plan.back }, deps.knownCities, BASE);
+      const stops = await stopsOf(inOrder(allVisits(visits, plan, home, owner), plan.order).filter((v) => !plan.off.includes(v.id)), homeStop, { takeoff: plan.home, back: plan.back }, deps.knownCities, BASE);
       setFilm({ title: plan.title.trim(), dates: plan.dates, home: home?.key, end: homeStop ? { ...homeStop, home: true } : stops[stops.length - 1] });
       setView('3d'); setPlan(null); setRoute(stops);
     };
+    // The video counts and lights every country it flies to. Only the owner's can have one that is not marked as traveled.
+    const flown = useMemo(() => (owner && route ? [...new Set([...state.visited, ...route.map((s) => s.key)])] : state.visited), [state.visited, owner, route]);
     const count = (test: (code: string) => boolean, list: string[]) => list.filter(test).length;
     const shared = theirs ? count((c) => theirs.includes(c), state.visited) : 0;
     const daily = deps.daily.read();
@@ -281,7 +294,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
 
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' }}>
-        {plan && <RoutePlanner t={t} visits={visits} plan={plan} home={home} countries={deps.countries} states={states} findCities={(q) => findCities(q, BASE, 2000)} nameOf={nameOf} sound={sound} headingFont={deps.headingFont} onChange={changePlan} onStart={startReplay} onClose={() => setPlan(null)} />}
+        {plan && <RoutePlanner t={t} visits={visits} plan={plan} home={home} anywhere={owner} countries={deps.countries} states={states} findCities={(q) => findCities(q, BASE, 2000)} nameOf={nameOf} sound={sound} headingFont={deps.headingFont} onChange={changePlan} onStart={startReplay} onClose={() => setPlan(null)} />}
         {tripFor && <TripSheet code={tripFor} onClose={() => setTripFor(null)} />}
 
         {!route && <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 16px 8px' }}>
@@ -344,7 +357,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
           {failed && <div role="alert" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 32, textAlign: 'center', color: t.muted, fontSize: 14 }}>The map could not load. Check your connection, then reopen the app.</div>}
 
           {route && map.current && (
-            <Replay t={t} map={map.current} stops={route} title={film.title} dates={film.dates} end={film.end} home={film.home} visited={state.visited} name={state.user?.handle ? `@${state.user.handle}` : ''} miles={state.settings?.units === 'mi'}
+            <Replay t={t} map={map.current} stops={route} title={film.title} dates={film.dates} end={film.end} home={film.home} visited={flown} name={state.user?.handle ? `@${state.user.handle}` : ''} miles={state.settings?.units === 'mi'}
               nameOf={nameOf} continentOf={(key: string) => deps.countries.find((c) => c.code === key)?.continent} save={deps.saveFile} sound={sound} headingFont={deps.headingFont} onEdit={openRoute} onClose={() => setRoute(null)} />
           )}
 

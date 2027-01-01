@@ -6,11 +6,12 @@ import { parse } from 'acorn';
 import MagicString from 'magic-string';
 import { transform } from 'esbuild';
 
-const DEPS = `{
+const depsWith = (cloudFile) => `{
   React: I, useStore: n, setStore: y, themeOf: v, countries: m, landmarkById: me, landmarkSpots: dn, tripsOf: r, tripSummary: x, knownCities: Pe, places: fe.places, friendName: d, saveFile: Ge,
   markCountry: (code, as) => fe.places.mark(code, as),
   daily: { closeExpired: rn, read: an, modeNames: Ht },
   takeFindRequest: () => { const wanted = ln; ln = !1; return wanted; },
+  isOwner: async () => { const { n: cloud } = await import("./${cloudFile}"), { data: { session } } = await cloud.auth.getSession(); if (!session) return !1; const { data } = await cloud.auth.getUser(); return (data?.user ?? session.user).app_metadata?.owner === !0; },
   sound: P, headingFont: f, TripSheet: w, DailyChallenge: cn, LegendChip: pn, MarkButton: mn,
   nameOf: g
 }`;
@@ -19,12 +20,12 @@ const squeeze = async (code) => (await transform(code, { format: 'esm', target: 
 const parsed = (code) => parse(code, { ecmaVersion: 'latest', sourceType: 'module' });
 
 /** The map screen is in already: give it the newest file and the newest list of what it needs. */
-export async function updateApp(code, screenFile) {
+export async function updateApp(code, screenFile, cloudFile) {
   const s = new MagicString(code);
   for (const node of parsed(code).body) {
     if (node.type === 'ImportDeclaration' && /\/map-screen-/.test(node.source.value)) s.overwrite(node.source.start, node.source.end, `"./${screenFile}"`);
     if (node.type === 'VariableDeclaration') for (const d of node.declarations) {
-      if (d.id.name === 'fn' && d.init?.callee?.name === '__makeMapScreen') s.overwrite(d.init.arguments[0].start, d.init.arguments[0].end, DEPS);
+      if (d.id.name === 'fn' && d.init?.callee?.name === '__makeMapScreen') s.overwrite(d.init.arguments[0].start, d.init.arguments[0].end, depsWith(cloudFile));
     }
   }
   return squeeze(s.toString());
@@ -66,7 +67,7 @@ export async function patchCovers(code, coversFile) {
   return squeeze(s.toString());
 }
 
-export async function patchApp(code, screenFile) {
+export async function patchApp(code, screenFile, cloudFile) {
   const s = new MagicString(code);
   const ast = parsed(code);
   const fns = new Map(), vars = new Map();
@@ -86,7 +87,7 @@ export async function patchApp(code, screenFile) {
   const credit = 'Map data: Highcharts Maps (Natural Earth). ';
   must(code.split(credit).length === 2, 'map credit');
   s.appendLeft(code.indexOf(credit) + credit.length, 'Cities: GeoNames (CC BY 4.0). ');
-  s.overwrite(screen.start, screen.end, `var fn = __makeMapScreen(${DEPS});`);
+  s.overwrite(screen.start, screen.end, `var fn = __makeMapScreen(${depsWith(cloudFile)});`);
   s.remove(globe.start, globe.end);
   // Emptying these lets the unused-code pass below drop the old library and its helpers.
   for (const name of ['bt', 'Mt', 'Pt', 'Ft', 'Tt', 'wt']) s.overwrite(vars.get(name).init.start, vars.get(name).init.end, '0');
