@@ -203,6 +203,8 @@ export function makeMapScreen(deps: MapScreenDeps) {
       sound(as === 'none' ? 'tap' : 'success');
       setPicked(null);
     };
+    /** Lets go of the country, state or city and shows the whole globe again. What is marked stays marked. */
+    const goBack = () => { sound('tap'); setPicked(null); setFound(null); map.current?.reset(); };
     const wholeCountry = () => { if (picked) { setFound(null); setPicked({ code: picked.code, name: nameOf(picked.code) }); } };
     const toggleState = (code: string) => {
       const on = !(state.states ?? []).includes(code);
@@ -263,6 +265,9 @@ export function makeMapScreen(deps: MapScreenDeps) {
       border: `1px solid ${on ? t.accent : t.line}`, background: on ? t.accent : t.surface, color: on ? t.accentInk : t.ink,
     });
     const both = t.dark ? '#FFF3CF' : '#DE9B00';
+    const title = picked ? picked.name || nameOf(picked.code) : '';
+    /** Room for a thumb around small text, without making the card taller. */
+    const tap: ReactTypes.CSSProperties = { padding: '12px 4px', margin: '-10px -4px', whiteSpace: 'nowrap' };
     const link: ReactTypes.CSSProperties = { flexShrink: 0, border: 0, background: 'none', color: t.visited, fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: 0 };
     const card: ReactTypes.CSSProperties = { margin: '0 12px 8px', padding: 14, background: t.surface, borderRadius: 14 };
 
@@ -407,19 +412,23 @@ export function makeMapScreen(deps: MapScreenDeps) {
 
         {picked && (
           <div style={{ ...card, border: `1px solid ${t.line}` }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700, color: t.ink }}>{picked.name || nameOf(picked.code)}</div>
-                <div style={{ fontSize: 12, color: t.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  {picked.state ? 'United States'
-                    : picked.city ? `${nameOf(picked.code)}${cityTrip >= 0 ? ` · in your ${[monthName(trips[cityTrip].month), 'trip'].filter(Boolean).join(' ')}` : ''}`
-                      : theirs ? (state.visited.includes(picked.code) ? (theirs.includes(picked.code) ? `You and ${friendName} have both been here` : 'Only you have been here') : theirs.includes(picked.code) ? `Only ${friendName} has been here` : 'Neither of you has been here')
-                        : deps.tripSummary(trips)}
-                </div>
+            <div style={{ marginBottom: 10 }}>
+              {/* Name, trip, way back. The trip is in the middle; only a very long name pushes it over a little. */}
+              <div style={{ display: 'grid', gridTemplateColumns: `minmax(min-content, 1fr) auto ${title.length > 22 ? 'auto' : 'minmax(min-content, 1fr)'}`, alignItems: 'center', columnGap: 8 }}>
+                <div style={{ fontWeight: 700, color: t.ink, lineHeight: 1.25 }}>{title}</div>
+                {(picked.state || (picked.city && cityTrip < 0))
+                  ? <button onClick={wholeCountry} style={{ ...link, ...tap }}>Whole country</button>
+                  : <button onClick={() => { setTripFor(picked.code); setPicked(null); }} style={{ ...link, ...tap }}>{trips.length ? 'Trip details' : 'Add trip details'}</button>}
+                <button onClick={goBack} aria-label={`Go back to the ${view === '3d' ? 'globe' : 'map'}`} style={{ ...link, ...tap, justifySelf: 'end', display: 'inline-flex', alignItems: 'center', gap: 4, color: t.muted, fontSize: 12, fontWeight: 600 }}>
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>Go back
+                </button>
               </div>
-              {(picked.state || (picked.city && cityTrip < 0))
-                ? <button onClick={wholeCountry} style={link}>{picked.state ? 'Whole country' : nameOf(picked.code)}</button>
-                : <button onClick={() => { setTripFor(picked.code); setPicked(null); }} style={link}>{trips.length ? 'Trip details' : 'Add trip details'}</button>}
+              <div style={{ fontSize: 12, color: t.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {picked.state ? 'United States'
+                : picked.city ? `${nameOf(picked.code)}${cityTrip >= 0 ? ` · in your ${[monthName(trips[cityTrip].month), 'trip'].filter(Boolean).join(' ')}` : ''}`
+                  : theirs ? (state.visited.includes(picked.code) ? (theirs.includes(picked.code) ? `You and ${friendName} have both been here` : 'Only you have been here') : theirs.includes(picked.code) ? `Only ${friendName} has been here` : 'Neither of you has been here')
+                    : deps.tripSummary(trips)}
+              </div>
             </div>
             {picked.state ? (
               <div style={{ display: 'flex', gap: 8 }}>
