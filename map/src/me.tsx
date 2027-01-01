@@ -81,7 +81,7 @@ export function makeMe({ React, headingFont, nameOf, sound, PassportCard }: Deps
           {room > 0 && <Globe visited={state.visited} t={t} radius={Math.min(wide / 2 + 6, Math.max(120, room * 1.05))} height={room + 46} photo={{ y: room + 8 - face / 2, size: face }} onOpen={() => go('map')} />}
         </div>
         <div ref={sky} style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', pointerEvents: 'none' }}>
-          <div style={{ position: 'relative', pointerEvents: 'auto', borderRadius: '50%', boxShadow: `0 0 0 3px ${t.accent}, 0 0 26px ${t.accent}80` }}>{photo(face)}</div>
+          <div style={{ position: 'relative', pointerEvents: 'auto', display: 'grid' }}>{photo(face)}</div>
         </div>
         <div style={{ position: 'relative', textAlign: 'center', pointerEvents: 'none' }}>
           <div style={{ ...clip, fontFamily: headingFont, fontSize: tiny ? 22 : 26, lineHeight: 1.2, fontWeight: 800, color: t.ink }}>{name}</div>

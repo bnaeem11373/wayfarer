@@ -426,6 +426,15 @@ export const patchEditPage = (code) => (code.includes('`Not set`') ? code : swap
   ['children:e3.name},e3.id)})})]}),(0,v.jsxs)(`div`,{style:{display:`flex`,gap:8},children:[(0,v.jsx)(`button`,{onClick:()=>{M2(S2),', 'children:e3.name},e3.id)})})]})]}),(0,v.jsxs)(`div`,{style:{display:`flex`,gap:8,flexShrink:0},children:[(0,v.jsx)(`button`,{onClick:()=>{M2(S2),'],
 ]));
 
+/** One ring around your photo, in the color of the theme. There is no color to choose anymore. */
+export const patchRing = (code) => (code.includes('__ring') ? code : swapAll(code, 'The profile file', [
+  ['function b({size:e2=48,name:t2,avatar:n2,color:r2}){let ', 'function b({size:e2=48,name:t2,avatar:n2}){let __ring=l(n().theme),r2=__ring.accent,'],
+  ['borderRadius:`50%`,objectFit:`cover`,boxShadow:`0 0 18px ${r2}88`', 'display:`block`,borderRadius:`50%`,objectFit:`cover`,boxShadow:`0 0 18px ${r2}88`'],
+  ['border:`2px solid ${r2}`}}):', 'border:`${e2>60?3:2}px solid ${r2}`}}):'],
+  ['background:r2,color:`#0B1026`', 'background:r2,color:__ring.accentInk'],
+  ['(0,v.jsxs)(`div`,{children:[(0,v.jsx)(`div`,{style:{fontSize:12,color:x2.muted,marginBottom:6},children:`Color`}),(0,v.jsx)(`div`,{style:{display:`flex`,gap:10},children:y.map(e3=>(0,v.jsx)(`button`,{"aria-label":`Color ${e3}`,"aria-pressed":j2.color===e3,onClick:()=>M2(t3=>({...t3,color:e3})),style:{width:32,height:32,borderRadius:`50%`,background:e3,border:`3px solid ${j2.color===e3?x2.ink:`transparent`}`,cursor:`pointer`}},e3))})]}),', ''],
+]));
+
 /** The Me tab from me.tsx. Editing, the photo and its cropping stay the app's own. */
 export const patchMe = (code, file) => {
   const again = newest(code, 'me', file);
