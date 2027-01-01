@@ -72,12 +72,13 @@ export class Recorder {
     if (this.tape.state === 'inactive' && !this.parts.length) this.tape.start(1000);
   }
 
-  finish(): Promise<File | null> {
+  finish(title: string): Promise<File | null> {
+    const name = title.normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'replay';
     document.removeEventListener('visibilitychange', this.hide);
     return new Promise((done) => {
       const wrap = () => {
         const type = this.tape.mimeType.split(';')[0] || 'video/webm';
-        done(this.parts.length ? new File(this.parts, `safarpolis-replay.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type }) : null);
+        done(this.parts.length ? new File(this.parts, `safarpolis-${name}.${type.includes('mp4') ? 'mp4' : 'webm'}`, { type }) : null);
       };
       if (this.tape.state === 'inactive') return wrap();
       this.tape.onstop = wrap;

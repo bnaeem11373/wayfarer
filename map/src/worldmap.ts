@@ -47,6 +47,8 @@ export interface WorldMap {
 export interface Film {
   stops: { key: string; lon?: number; lat?: number }[];
   visited: readonly string[];
+  /** How long the first title stays before takeoff, in milliseconds. */
+  opening: number;
   /** The plane leaves for this stop. */
   onLeave(index: number): void;
   /** The plane just landed at this stop, after this many kilometers in total. */

@@ -56,7 +56,7 @@ export async function spotsOf(trips: Record<string, Trip[]>, known: Known, base:
 interface Travels { visited: string[]; stampOrder?: string[]; trips?: Record<string, Trip[]> }
 
 /** One line of the route: a trip, or a country without trip details. */
-export interface Visit { id: string; key: string; month: string; cities: string[] }
+export interface Visit { id: string; key: string; month: string; cities: string[]; extra?: boolean }
 
 /** Places without a date come first, in passport order. Then every dated trip, oldest first. Planned trips stay out. */
 export function visitsOf(state: Travels): Visit[] {
@@ -81,14 +81,20 @@ export function inOrder(visits: Visit[], saved: string[]): Visit[] {
   return ids.map((id) => byId.get(id)!);
 }
 
-export async function stopsOf(visits: Visit[], home: string, known: Known, base: string): Promise<Stop[]> {
+/** `takeoff` starts the route at home, `back` flies home again after every trip. */
+export async function stopsOf(visits: Visit[], home: string, { takeoff, back }: { takeoff: boolean; back: boolean }, known: Known, base: string): Promise<Stop[]> {
   const found = await Promise.all(visits.map(async ({ key, month, cities }): Promise<Stop[]> => {
     const spots = await Promise.all(cities.map(async (city) => ({ city, at: await locate(city, key, known, base).catch(() => null) })));
     const real = spots.flatMap(({ city, at }) => (at ? [{ key, month, city, ...at }] : []));
     return real.length ? real : [{ key, month }];
   }));
   // A long history keeps one stop per trip, so the film stays short enough to watch.
-  const stops = found.flat().length > 70 ? found.map((list) => list[0]) : found.flat();
-  if (home) stops.unshift({ key: home, month: '' });
+  const trips = found.flat().length > 70 ? found.map((list) => list.slice(0, 1)) : found;
+  const stops = trips.flatMap((list, i) => {
+    // A trip inside your own country, or one right before it, needs no extra flight home.
+    const goHome = home && back && list[0].key !== home && trips[i + 1]?.[0].key !== home;
+    return goHome ? [...list, { key: home, month: '' }] : list;
+  });
+  if (home && takeoff) stops.unshift({ key: home, month: '' });
   return stops.filter((s, i) => i === 0 || s.key !== stops[i - 1].key || s.city !== stops[i - 1].city);
 }

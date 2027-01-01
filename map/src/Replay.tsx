@@ -9,6 +9,9 @@ interface Props {
   t: AppTheme;
   map: WorldMap;
   stops: Stop[];
+  /** The name of the video, shown at the start and the end. */
+  title: string;
+  home: string;
   visited: string[];
   /** For the corner of the video, such as @ali. */
   name: string;
@@ -40,9 +43,13 @@ export function makeReplay(React: typeof ReactTypes) {
     const stop = stops[Math.min(next, stops.length - 1)];
     const finale = phase !== 'fly';
     const distance = Math.round(at.km * (p.miles ? 0.621371 : 1));
+    const place = stop.city ?? p.nameOf(stop.key), named = next === 0 && !!p.title;
+    const when = [stop.city && p.nameOf(stop.key), monthName(stop.month, 'long')].filter(Boolean).join(' · ');
     const titles: Titles = {
-      place: finale ? 'My travels' : stop.city ?? p.nameOf(stop.key),
-      date: finale ? `${lands.size} ${lands.size === 1 ? 'continent' : 'continents'}` : [stop.city && p.nameOf(stop.key), monthName(stop.month, 'long')].filter(Boolean).join(' · ') || (next === 0 ? 'Takeoff' : 'Next stop'),
+      place: finale ? p.title || 'My travels' : named ? p.title : place,
+      date: finale ? `${lands.size} ${lands.size === 1 ? 'continent' : 'continents'}`
+        : named ? `Takeoff from ${place}`
+        : when || (next === 0 ? 'Takeoff' : stop.key === p.home ? 'Back home' : 'Next stop'),
       left: many(been.size, 'country', 'countries'),
       right: [distance.toLocaleString('en-US'), p.miles ? 'miles flown' : 'km flown'],
       progress: finale ? 1 : (at.index + 1) / (stops.length + 1),
@@ -58,7 +65,7 @@ export function makeReplay(React: typeof ReactTypes) {
       let tape: Recorder | null = null;
       setAt({ index: 0, km: 0 }); setNext(0); setPhase('fly'); setVideo(null);
       const film = p.map.play({
-        stops, visited: p.visited,
+        stops, visited: p.visited, opening: p.title ? 2200 : 1100,
         onLeave: (index) => { if (!gone) setNext(index); },
         onStop: (index, km) => { if (!gone) { setAt({ index, km }); if (index) p.sound('tap'); } },
         onFinale: () => { if (!gone) { setPhase('finale'); p.sound('success'); } },
@@ -66,7 +73,7 @@ export function makeReplay(React: typeof ReactTypes) {
           over = true;
           if (gone) return;
           setPhase('done');
-          tape?.finish().then((file) => { if (!gone) setVideo(file); });
+          tape?.finish(p.title).then((file) => { if (!gone) setVideo(file); });
         },
         onFrame: (globe, route, ring) => {
           if (over || !type) return;
@@ -79,7 +86,7 @@ export function makeReplay(React: typeof ReactTypes) {
     const share = async () => {
       if (!video) return;
       try {
-        if (navigator.canShare?.({ files: [video] })) { await navigator.share({ files: [video], title: 'My travels' }); return; }
+        if (navigator.canShare?.({ files: [video] })) { await navigator.share({ files: [video], title: p.title || 'My travels' }); return; }
       } catch (error) { if ((error as Error).name === 'AbortError') return; }
       try { await p.save(video.name, video); setNote('Video saved'); } catch { setNote('Could not save the video'); }
     };

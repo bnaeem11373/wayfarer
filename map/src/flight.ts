@@ -57,7 +57,7 @@ export class Flight {
     this.stops = o.places.map(toVec);
     this.eye = this.stops[0];
     this.zoom = o.homeZoom;
-    const pace = Math.max(450, Math.min(1900, TOTAL_MS / Math.max(1, this.stops.length)));
+    const pace = Math.max(330, Math.min(1900, TOTAL_MS / Math.max(1, this.stops.length)));
     this.legs = this.stops.slice(1).map((to, i) => {
       const from = this.stops[i], w = angle(from, to);
       // Short hops get closer and go quicker.
@@ -98,7 +98,7 @@ export class Flight {
     this.clock += dt;
     this.now += dt;
     const { film, homeZoom, map } = this.o;
-    const wait = this.index < 0 ? 1100 : 0;
+    const wait = this.index < 0 ? this.o.film.opening : 0;
     if (!this.finale && this.index < 0 && this.clock >= wait) { this.index = 0; this.clock = 0; this.leave(); }
     const leg = this.legs[this.index];
     if (!this.finale && leg && this.clock >= leg.ms * 1.28) {

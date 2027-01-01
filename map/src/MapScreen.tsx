@@ -5,7 +5,7 @@
 import type * as ReactTypes from 'react';
 import type { AppTheme } from './palettes';
 import { makeReplay } from './Replay';
-import { makeRoutePlanner, type Plan } from './RoutePlanner';
+import { allVisits, makeRoutePlanner, type Plan } from './RoutePlanner';
 import { findCities, plain, type City } from './search';
 import { hasCity, isPlanned, monthName, inOrder, spotsOf, stopsOf, visitsOf, type Spot, type Stop, type Trip } from './trips';
 import type { MapState, Status, View, WorldMap } from './worldmap';
@@ -65,12 +65,16 @@ const states = world as unknown as State[];
 const stateName = (code: string) => states.find((s) => s[1].toLowerCase() === code)?.[0] ?? '';
 const PLAN_KEY = 'wayfarer.replay-route.';
 const readPlan = (who: string): Plan => {
-  const plan: Plan = { order: [], off: [], home: true };
+  const plan: Plan = { order: [], off: [], extra: [], home: true, back: false, homeKey: '', title: '' };
   try {
     const saved = JSON.parse(localStorage.getItem(PLAN_KEY + who) ?? '{}');
     if (Array.isArray(saved.order)) plan.order = saved.order;
     if (Array.isArray(saved.off)) plan.off = saved.off;
+    if (Array.isArray(saved.extra)) plan.extra = saved.extra.filter((x: any) => typeof x?.id === 'string' && typeof x.key === 'string');
     if (saved.home === false) plan.home = false;
+    if (saved.back === true) plan.back = true;
+    if (typeof saved.homeKey === 'string') plan.homeKey = saved.homeKey;
+    if (typeof saved.title === 'string') plan.title = saved.title;
   } catch { /* an unreadable plan starts over */ }
   return plan;
 };
@@ -100,6 +104,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
     const [hide, setHide] = useState({ you: false, both: false, them: false });
     const [route, setRoute] = useState<Stop[] | null>(null);
     const [plan, setPlan] = useState<Plan | null>(null);
+    const [film, setFilm] = useState({ title: '', home: '' });
     const [message, setMessage] = useState('');
     const [query, setQuery] = useState('');
     const [cities, setCities] = useState<City[]>([]);
@@ -238,7 +243,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
       else await deps.places.saveTripAt(code, index, { ...trip, cities });
       sound('tap');
     };
-    const who = state.user?.handle ?? 'guest', home = state.profile?.home ?? '';
+    const who = state.user?.handle ?? 'guest', home = plan?.homeKey || state.profile?.home || '';
     const visits = useMemo(() => visitsOf(state), [state.visited, state.stampOrder, allTrips]);
     const openRoute = () => {
       sound('tap');
@@ -252,7 +257,8 @@ export function makeMapScreen(deps: MapScreenDeps) {
     const startReplay = async () => {
       if (!plan) return;
       sound('tap');
-      const stops = await stopsOf(inOrder(visits, plan.order).filter((v) => !plan.off.includes(v.id)), plan.home ? home : '', deps.knownCities, BASE);
+      const stops = await stopsOf(inOrder(allVisits(visits, plan, home), plan.order).filter((v) => !plan.off.includes(v.id)), home, { takeoff: plan.home, back: plan.back }, deps.knownCities, BASE);
+      setFilm({ title: plan.title.trim(), home });
       setView('3d'); setPlan(null); setRoute(stops);
     };
     const count = (test: (code: string) => boolean, list: string[]) => list.filter(test).length;
@@ -276,7 +282,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
 
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' }}>
-        {plan && <RoutePlanner t={t} visits={visits} plan={plan} home={home} nameOf={nameOf} sound={sound} headingFont={deps.headingFont} onChange={changePlan} onStart={startReplay} onClose={() => setPlan(null)} />}
+        {plan && <RoutePlanner t={t} visits={visits} plan={plan} home={home} countries={deps.countries} nameOf={nameOf} sound={sound} headingFont={deps.headingFont} onChange={changePlan} onStart={startReplay} onClose={() => setPlan(null)} />}
         {tripFor && <TripSheet code={tripFor} onClose={() => setTripFor(null)} />}
 
         {!route && <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 16px 8px' }}>
@@ -339,7 +345,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
           {failed && <div role="alert" style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 32, textAlign: 'center', color: t.muted, fontSize: 14 }}>The map could not load. Check your connection, then reopen the app.</div>}
 
           {route && map.current && (
-            <Replay t={t} map={map.current} stops={route} visited={state.visited} name={state.user?.handle ? `@${state.user.handle}` : ''} miles={state.settings?.units === 'mi'}
+            <Replay t={t} map={map.current} stops={route} title={film.title} home={film.home} visited={state.visited} name={state.user?.handle ? `@${state.user.handle}` : ''} miles={state.settings?.units === 'mi'}
               nameOf={nameOf} continentOf={(key: string) => deps.countries.find((c) => c.code === key)?.continent} save={deps.saveFile} sound={sound} headingFont={deps.headingFont} onEdit={openRoute} onClose={() => setRoute(null)} />
           )}
 
