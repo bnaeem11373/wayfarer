@@ -26,6 +26,8 @@ interface Deps {
   places?: { add(code: string, as: 'wish'): Promise<unknown>; remove(code: string, as: 'wish'): Promise<unknown> };
   matches?(): Promise<any[]>;
   likes?: { load(): Promise<Like[]>; give(handle: string, card: string, on: boolean): Promise<void> };
+  /** Saves whether your trips to a country in a month are confirmed. */
+  confirm?(code: string, month: string, on: boolean): Promise<unknown>;
   AddSheet?: ReactTypes.ComponentType<{ month: string; now: string; onClose(): void }>;
   RemoveSheet?: ReactTypes.ComponentType<{ item: { code: string; month: string; name: string }; now: string; onClose(): void }>;
 }
@@ -37,6 +39,7 @@ const ICONS = {
   plus: 'M12 5v14M5 12h14', next: 'M9 5l7 7-7 7', back: 'M15 5l-7 7 7 7', heart: 'M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z',
   plane: 'M21 4L3 11l6 2.500L12 20l3-5 6-11zM9 13.500L21 4', chat: 'M5 5h14v10H11l-4 4v-4H5z', book: 'M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM12 6.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7zM9 17h6',
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z', cal: 'M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4',
+  pencil: 'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM13.500 7l3.500 3.500',
   star: 'M12 4l2.400 5 5.600.700-4 3.900 1 5.400-5-2.700-5 2.700 1-5.400-4-3.900 5.600-.700z', check: 'M5 12.500l4.500 4.500L19 7.500', close: 'M6 6l12 12M18 6L6 18',
 };
 
@@ -87,6 +90,14 @@ export function makeSocial(deps: Deps) {
     return <svg viewBox="17 32 66 72" preserveAspectRatio="xMidYMax slice" aria-hidden="true" style={{ display: 'block', width: '100%', height: '100%' }} dangerouslySetInnerHTML={html} />;
   };
 
+  /** Planning or confirmed, for a trip that is still to come. */
+  const Status = ({ t, on }: { t: Theme; on: boolean }) => <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, fontWeight: 700, lineHeight: 1, color: on ? t.visited : t.muted }}><Icon name={on ? 'check' : 'pencil'} size={13} width={on ? 3 : 2} />{on ? 'Confirmed' : 'Planning'}</span>;
+  const StatusPick = ({ t, on, set }: { t: Theme; on: boolean; set(on: boolean): void }) => (
+    <div role="group" aria-label="Is the trip confirmed?" style={{ display: 'flex', gap: 8, flex: '1 1 210px' }}>{[false, true].map((x) => (
+      <button key={String(x)} type="button" aria-pressed={on === x} onClick={() => { if (on !== x) { sound(x ? 'success' : 'tap'); set(x); } }}
+        style={{ ...pill(t), height: 40, borderRadius: 12, flex: '1 1 0', ...(on === x && { border: `1px solid ${t.accent}`, background: t.accent, color: t.accentInk }) }}><Icon name={x ? 'check' : 'pencil'} size={15} width={x ? 3 : 2} />{x ? 'Confirmed' : 'Planning'}</button>))}</div>
+  );
+
   /** Hands a message to the phone's own share sheet; without one it is copied. */
   function useAsk(): [string, (text: string) => void] {
     const [note, setNote] = useState('');
@@ -113,13 +124,10 @@ export function makeSocial(deps: Deps) {
     open(handle: string): void; games(match?: string): void;
   }
   function Ranking({ state, t, loggedIn, covered, text, setText, note, add, pending, accept, open, games }: RankingProps) {
-    const [year, setYear] = useState(false), [adding, setAdding] = useState(false), [turn, setTurn] = useState<any>(null);
+    const [adding, setAdding] = useState(false), [turn, setTurn] = useState<any>(null);
     const field = useRef<HTMLInputElement>(null);
     const all = useMemo(() => travelersOf(state, friendName), [state]);
-    // In January nobody has been anywhere new yet, so last year stays until someone has.
-    const now = useMemo(() => { const y = new Date().getFullYear(); return [y, y - 1].find((x) => rankingOf(all, x)[0].count > 0) ?? y; }, [all]);
-    const places = useMemo(() => rankingOf(all, year ? now : undefined), [all, year, now]);
-    const chase = chaseOf(places), empty = year && places[0].count === 0, alone = places.length < 2;
+    const places = useMemo(() => rankingOf(all), [all]), chase = chaseOf(places);
     useEffect(() => { if (adding) field.current?.focus(); }, [adding]);
     useEffect(() => {
       let old = false;
@@ -147,10 +155,7 @@ export function makeSocial(deps: Deps) {
     return (
       <div className="wf-scroll" style={{ ...scroller, margin: '0 -16px' }}><div style={column}>
         <div style={{ ...row, justifyContent: 'space-between', gap: 6 }}>
-          <div role="group" aria-label="Count" style={{ display: 'flex', gap: 6 }}>
-            <button aria-pressed={!year} onClick={() => setYear(false)} style={pill(t, !year)}>All time</button>
-            <button aria-pressed={year} onClick={() => setYear(true)} style={pill(t, year)}>{now}</button>
-          </div>
+          <span style={heading(21, { fontSize: 'clamp(17px, 5.3vw, 21px)' })}>Leaderboard</span>
           <div style={{ display: 'flex', gap: 6 }}>
             <button onClick={() => { sound('tap'); games(); }} style={pill(t)}>{!narrow() && <Icon name="bolt" size={16} />}Games</button>
             <button aria-expanded={adding} aria-label="Add a friend" onClick={() => { sound('tap'); setAdding(!adding); }} style={pill(t)}><Icon name={adding ? 'close' : 'plus'} size={16} width={2.6} />Add</button>
@@ -176,7 +181,7 @@ export function makeSocial(deps: Deps) {
             {stand(top[1], 2)}{stand(top[0], 1)}{stand(top[2], 3)}
           </div>
           <div style={{ ...card(t), borderRadius: '0 0 16px 16px' }}>
-            {empty && !alone ? <div style={{ textAlign: 'center', fontSize: 14 }}><b>No new countries in {now} yet</b><div style={{ ...muted(t), marginTop: 3 }}>Trips with a month count here. Who goes first?</div></div> : chase ? <>
+            {chase ? <>
               <div style={{ ...row, justifyContent: 'space-between' }}><b style={{ fontSize: 14 }}>{chase.text}</b>{chase.of > 1 && <span style={{ ...muted(t), whiteSpace: 'nowrap' }}>{chase.done} of {chase.of}</span>}</div>
               <div style={{ height: 7, borderRadius: 4, background: t.line, marginTop: 9, overflow: 'hidden' }}><div style={{ width: `${(100 * chase.done) / chase.of}%`, height: '100%', borderRadius: 4, background: t.accent }} /></div>
             </> : <div style={{ textAlign: 'center', fontSize: 14 }}><b>It is lonely at the top</b><div style={{ ...muted(t), marginTop: 3 }}>{loggedIn ? 'Tap Add and send a friend your first request.' : 'Sign up to add friends and see who leads.'}</div></div>}
@@ -246,7 +251,7 @@ export function makeSocial(deps: Deps) {
   // ---- 3. Departures ----
   const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   /** Letters that flip until they get to the right one, as on the board at an airport. */
-  function Flaps({ text, cells, t, hot, dim }: { text: string; cells: number; t: Theme; hot: boolean; dim: boolean }) {
+  function Flaps({ text, cells, t, hot, dim, open }: { text: string; cells: number; t: Theme; hot: boolean; dim: boolean; /** Only an outline: a plan, not a sure thing. */ open: boolean }) {
     const [step, setStep] = useState(() => (calm() ? 99 : 0));
     useEffect(() => {
       if (calm()) { setStep(99); return; }
@@ -254,14 +259,19 @@ export function makeSocial(deps: Deps) {
       const timer = setInterval(() => setStep((s) => { if (s > cells + 5) clearInterval(timer); return s + 1; }), 45);
       return () => clearInterval(timer);
     }, [text, cells]);
-    const word = text.length > cells ? `${text.slice(0, cells - 1)}…` : text, tile = t.dark ? t.line : t.ink, ink = t.dark ? (hot ? t.visited : t.ink) : hot ? t.accentInk : t.bg;
+    const word = text.length > cells ? `${text.slice(0, cells - 1)}…` : text, tile = t.dark ? t.line : t.ink, ink = open ? (hot ? t.visited : t.ink) : t.dark ? (hot ? t.visited : t.ink) : hot ? t.accentInk : t.bg;
     return <span aria-hidden="true" style={{ display: 'flex', gap: 2, flex: `${cells} 1 0`, minWidth: 0, maxWidth: cells * 19, opacity: dim ? 0.62 : 1 }}>{Array.from({ length: cells }, (_, i) => {
       const real = word[i] ?? '', shown = !real || real === ' ' || step > i + 5 ? real : LETTERS[(i * 7 + step * 5 + real.charCodeAt(0)) % 26];
-      return <span key={i} style={{ flex: '1 1 0', minWidth: 0, height: 25, borderRadius: 3, display: 'grid', placeItems: 'center', font: '700 15px/1 ui-monospace, Menlo, Consolas, monospace', color: ink, background: !t.dark && hot ? t.accent : tile, boxShadow: `inset 0 -12px 0 rgba(0,0,0,${t.dark ? 0.2 : 0.12})`, position: 'relative' }}>{shown}<i style={{ position: 'absolute', left: 0, right: 0, top: 12, height: 1, background: 'rgba(0,0,0,.45)' }} /></span>;
+      return <span key={i} style={{ flex: '1 1 0', minWidth: 0, height: 25, borderRadius: 3, display: 'grid', placeItems: 'center', font: '700 15px/1 ui-monospace, Menlo, Consolas, monospace', color: ink, boxSizing: 'border-box', ...(open ? { border: `1px dashed ${t.muted}88` } : { background: !t.dark && hot ? t.accent : tile, boxShadow: `inset 0 -12px 0 rgba(0,0,0,${t.dark ? 0.2 : 0.12})` }), position: 'relative' }}>{shown}{!open && <i style={{ position: 'absolute', left: 0, right: 0, top: 12, height: 1, background: 'rgba(0,0,0,.45)' }} />}</span>;
     })}</span>;
   }
   const spoken = (m: string) => new Date(Number(m.slice(0, 4)), Number(m.slice(5)) - 1, 15).toLocaleDateString('en-US', { month: 'long' });
-  const plainCaps = (s: string) => s.split(',')[0].trim().toUpperCase();
+  const SHORT: Record<string, string> = { us: 'USA', gb: 'UK', ae: 'UAE' };
+  /** What fits on the board: "Bosnia", not "Bosnia and…". */
+  const boardName = (r: Departure, cells: number) => {
+    const name = (r.cities[0]?.split(',')[0] ?? nameOf(r.code)).trim();
+    return (name.length <= cells ? name : r.cities[0] ? name : SHORT[r.code] ?? name.split(' and ')[0]).toUpperCase();
+  };
 
   function Departures() {
     const state = useStore(), t = themeOf(state.theme), now = thisMonth(), thisYear = Number(now.slice(0, 4));
@@ -281,6 +291,7 @@ export function makeSocial(deps: Deps) {
     const scroll = useRef<HTMLDivElement>(null), nowRow = useRef<HTMLDivElement>(null);
     useEffect(() => { const box = scroll.current, at = nowRow.current; if (box) box.scrollTop = at && year === thisYear && !only && inYear[0]?.month < now ? at.offsetTop - box.offsetTop - 30 : 0; }, [year, only]);
     const nextUp = inYear.find((r) => r.month >= now)?.id;
+    const sure = !!meet && [meet.mine, ...meet.others].every((r) => r.booked);
     const names = meet ? meet.others.map((o) => first(o.who.name)) : [];
     return (
       <div className="wf-scroll" style={{ ...scroller, color: t.ink, fontSize: 14, position: 'relative' }}><div style={column}>
@@ -289,27 +300,33 @@ export function makeSocial(deps: Deps) {
           <button onClick={startAdding} style={{ ...button(t), height: 40, padding: '0 clamp(8px, 3vw, 12px)' }}><Icon name="plus" size={16} width={2.8} />{narrow() ? 'Add' : 'Add trip'}</button>
         </div>
         <div role="group" aria-label={`Months of ${year}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)' }}>{MONTHS.map((m, i) => {
-          const id = `${year}-${String(i + 1).padStart(2, '0')}`, n = inYear.filter((r) => r.month === id).length, on = only === id;
+          const id = `${year}-${String(i + 1).padStart(2, '0')}`, trips = inYear.filter((r) => r.month === id), n = trips.length, on = only === id;
           return <button key={m} aria-pressed={on} aria-label={`${m}, ${n} ${n === 1 ? 'trip' : 'trips'}`} onClick={() => { sound('tap'); setOnly(on ? null : id); setOpenRow(null); }}
             style={{ ...clear, height: 44, borderRadius: 10, textAlign: 'center', fontWeight: 700, fontSize: 13, color: on ? t.accentInk : n || id === now ? t.ink : t.muted, background: on ? t.accent : 'none', boxShadow: id === now && !on ? `inset 0 0 0 1px ${t.line}` : 'none' }}>
-            {m[0]}<span aria-hidden="true" style={{ display: 'flex', gap: 2, justifyContent: 'center', height: 5, marginTop: 4 }}>{Array.from({ length: Math.min(n, 3) }, (_, k) => <i key={k} style={{ width: 5, height: 5, borderRadius: '50%', background: on ? t.accentInk : t.accent }} />)}</span>
+            {m[0]}<span aria-hidden="true" style={{ display: 'flex', gap: 2, justifyContent: 'center', height: 6, marginTop: 4 }}>{trips.slice(0, 3).map((r) => { const color = on ? t.accentInk : t.accent, sure = r.booked || id < now; return <i key={r.id} style={{ width: 6, height: 6, boxSizing: 'border-box', borderRadius: '50%', border: `1.5px solid ${color}`, background: sure ? color : 'none' }} />; })}</span>
           </button>;
         })}</div>
         <div style={{ ...card(t), padding: '10px 6px 6px', background: t.dark ? t.ocean : t.surface }}>
           {shown.length > 0 && <div aria-hidden="true" style={{ ...muted(t), display: 'flex', gap: 9, padding: '0 10px 5px', fontSize: 11, letterSpacing: 0.6 }}><span style={{ width: 52 }}>MONTH</span><span style={{ flex: 1 }}>TO</span><span>WHO</span></div>}
-          <div ref={scroll} className="wf-scroll" style={{ maxHeight: 'max(172px, calc(100dvh - 560px))', overflowY: 'auto' }}>
+          <div ref={scroll} className="wf-scroll" style={{ maxHeight: `max(190px, calc(100dvh - ${meet ? 540 : 400}px))`, overflowY: 'auto' }}>
             {shown.map((r) => {
-              const lit = hot.has(r.id), open = openRow === r.id, over = r.month < now, where = `${r.cities.slice(0, 3).join(', ')}${r.cities.length ? ', ' : ''}${nameOf(r.code)}`;
+              const lit = hot.has(r.id), open = openRow === r.id, over = r.month < now, plan = !over && !r.booked, where = `${r.cities.slice(0, 3).join(', ')}${r.cities.length ? ', ' : ''}${nameOf(r.code)}`;
               return <div key={r.id} ref={r.id === nextUp ? nowRow : undefined} style={{ borderRadius: 10, background: lit ? `${t.accent}22` : 'none', marginBottom: 2 }}>
-                <button aria-expanded={open} aria-label={`${r.who.me ? 'You' : r.who.name}: ${where}, ${monthName(r.month, 'long')}`} onClick={() => { sound('tap'); setOpenRow(open ? null : r.id); }} style={{ ...clear, ...row, gap: 9, width: '100%', boxSizing: 'border-box', padding: '8px 10px' }}>
-                  <span style={{ width: 52, display: 'flex', flex: 'none' }}><Flaps text={MONTHS[Number(r.month.slice(5)) - 1].toUpperCase()} cells={3} t={t} hot={lit} dim={over} /></span>
-                  <span style={{ flex: 1, minWidth: 0, display: 'flex' }}><Flaps text={plainCaps(r.cities[0] ?? nameOf(r.code))} cells={11} t={t} hot={lit} dim={over} /></span>
+                <button aria-expanded={open} aria-label={`${r.who.me ? 'You' : r.who.name}: ${where}, ${monthName(r.month, 'long')}${over ? '' : r.booked ? ', confirmed' : ', planning'}`} onClick={() => { sound('tap'); setOpenRow(open ? null : r.id); }} style={{ ...clear, ...row, gap: 9, width: '100%', boxSizing: 'border-box', padding: '8px 10px' }}>
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: 'flex', gap: 9 }}>
+                      <span style={{ width: 52, display: 'flex', flex: 'none' }}><Flaps text={MONTHS[Number(r.month.slice(5)) - 1].toUpperCase()} cells={3} t={t} hot={lit} dim={over} open={plan} /></span>
+                      <span style={{ flex: 1, minWidth: 0, display: 'flex' }}><Flaps text={boardName(r, 11)} cells={11} t={t} hot={lit} dim={over} open={plan} /></span>
+                    </span>
+                    {!over && <span style={{ display: 'block', margin: '6px 0 0 61px', lineHeight: 0 }}><Status t={t} on={r.booked} /></span>}
+                  </span>
                   <Face who={r.who} t={t} size={29} />
                 </button>
                 {open && <div style={{ padding: '0 10px 10px', ...row, flexWrap: 'wrap', gap: 8 }}>
                   <span style={{ flex: '1 1 150px', fontSize: 13 }}><b>{r.who.me ? 'You' : r.who.name}</b><span style={{ color: t.muted }}> · {where}</span></span>
+                  {r.who.me && !over && <StatusPick t={t} on={r.booked} set={(on) => { deps.confirm!(r.code, r.month, on); }} />}
                   {r.who.me ? <button onClick={() => setRemoving(r)} style={{ ...pill(t), color: t.danger }}>Remove</button>
-                    : <button onClick={() => ask(over ? `How was ${r.cities[0] ?? nameOf(r.code)}? I saw your trip on Safarpolis.` : `I saw you are going to ${r.cities[0] ?? nameOf(r.code)} in ${spoken(r.month)}! Tell me more.`)} style={pill(t)}><Icon name="chat" size={15} />Ask {first(r.who.name)}</button>}
+                    : <button onClick={() => ask(over ? `How was ${r.cities[0] ?? nameOf(r.code)}? I saw your trip on Safarpolis.` : `I saw you are ${r.booked ? 'going' : 'planning a trip'} to ${r.cities[0] ?? nameOf(r.code)} in ${spoken(r.month)}! Tell me more.`)} style={pill(t)}><Icon name="chat" size={15} />Ask {first(r.who.name)}</button>}
                 </div>}
               </div>;
             })}
@@ -319,8 +336,8 @@ export function makeSocial(deps: Deps) {
         {meet && <div style={{ ...card(t, true) }}>
           <div style={{ ...row, gap: 14 }}><PaperStamp code={meet.mine.code} size={68} turn={-8} />
             <div style={{ flex: 1, minWidth: 0 }}><div style={{ display: 'flex' }}>{[meet.mine, ...meet.others].slice(0, 4).map((r, i) => <Face key={r.id} who={r.who} t={t} size={28} more={i ? { marginLeft: -7, boxShadow: `0 0 0 2px ${t.surface}` } : undefined} />)}</div>
-              <div style={{ fontSize: 15, fontWeight: 700, marginTop: 6, lineHeight: 1.3 }}>{names.length === 1 ? `You and ${names[0]} are both` : `You, ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} are`} in {nameOf(meet.mine.code)} in {spoken(meet.mine.month)}</div></div></div>
-          <button onClick={() => ask(`We are both in ${nameOf(meet.mine.code)} in ${spoken(meet.mine.month)}! Want to plan it together?`)} style={{ ...button(t), width: '100%', marginTop: 11 }}><Icon name="plane" />Plan it together</button>
+              <div style={{ fontSize: 15, fontWeight: 700, marginTop: 6, lineHeight: 1.3 }}>{names.length === 1 ? `You and ${names[0]} ${sure ? 'are' : 'could'} both${sure ? '' : ' be'}` : `You, ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} ${sure ? 'are' : 'could be'}`} in {nameOf(meet.mine.code)} in {spoken(meet.mine.month)}</div></div></div>
+          <button onClick={() => ask(`We ${sure ? 'are' : 'could'} both${sure ? '' : ' be'} in ${nameOf(meet.mine.code)} in ${spoken(meet.mine.month)}! Want to plan it together?`)} style={{ ...button(t), width: '100%', marginTop: 11 }}><Icon name="plane" />Plan it together</button>
         </div>}
       </div>
       {when && <div role="dialog" aria-modal="true" aria-label="When is the trip?" onClick={() => setWhen(false)} style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,.55)', display: 'grid', placeItems: 'center', padding: 16 }}>
@@ -359,11 +376,11 @@ export function makeSocial(deps: Deps) {
     const wish = (code: string) => {
       if (state.visited.includes(code)) return <span style={{ ...pill(t), cursor: 'default', color: t.muted }}><Icon name="check" size={15} width={2.6} />You have been</span>;
       const on = state.wish.includes(code);
-      return <button aria-pressed={on} onClick={() => { sound(on ? 'tap' : 'success'); (on ? deps.places!.remove(code, 'wish') : deps.places!.add(code, 'wish')).catch(() => setTrouble('That did not work. Try again.')); }} style={{ ...pill(t), ...(on && { color: t.wish, borderColor: t.wish }) }}><Icon name="star" size={15} fill={on} />{on ? 'On your list' : 'I want to go'}</button>;
+      return <button aria-pressed={on} onClick={() => { sound(on ? 'tap' : 'success'); (on ? deps.places!.remove(code, 'wish') : deps.places!.add(code, 'wish')).catch(() => setTrouble('That did not work. Try again.')); }} style={{ ...pill(t), ...(on && { color: t.wish, border: `1px solid ${t.wish}` }) }}><Icon name="star" size={15} fill={on} />{on ? 'On your list' : 'I want to go'}</button>;
     };
     const draw = (c: Card) => {
       const name = c.who.me ? 'You' : first(c.who.name);
-      if (c.kind === 'plan') return <div key={c.id} style={{ ...card(t), ...row, fontSize: 14 }}><Face who={c.who} t={t} size={36} /><div style={{ flex: 1, minWidth: 0 }}><b>{name}</b> is going to <b style={{ color: t.visited }}>{c.cities[0]?.split(',')[0] ?? nameOf(c.code)}</b><div style={muted(t)}>{c.cities[0] ? `${nameOf(c.code)}, ` : ''}{monthName(c.month, 'long')}</div></div><span style={{ color: t.visited, display: 'flex' }}><Icon name="plane" size={20} /></span></div>;
+      if (c.kind === 'plan') return <div key={c.id} style={{ ...card(t), ...row, fontSize: 14 }}><Face who={c.who} t={t} size={36} /><div style={{ flex: 1, minWidth: 0 }}><b>{name}</b> is {c.booked ? 'going' : 'planning a trip'} to <b style={{ color: t.visited }}>{c.cities[0]?.split(',')[0] ?? nameOf(c.code)}</b><div style={muted(t)}>{c.cities[0] ? `${nameOf(c.code)}, ` : ''}{monthName(c.month, 'long')}</div></div><span style={{ color: t.visited, display: 'flex' }}><Icon name="plane" size={20} /></span></div>;
       if (c.kind === 'added') return <div key={c.id} style={{ ...card(t), fontSize: 14 }}><div style={row}><Face who={c.who} t={t} size={36} /><div style={{ flex: 1, minWidth: 0 }}><b>{name}</b> added {c.codes.length === 1 ? <b style={{ color: t.visited }}>{nameOf(c.codes[0])}</b> : <b style={{ color: t.visited }}>{c.codes.length} countries</b>}<div style={muted(t)}>{ago(c.at)}</div></div></div>
         <div style={{ display: 'flex', gap: 9, margin: '5px -4px -4px', padding: 6, overflow: 'hidden' }}>{c.codes.slice(0, 5).map((code, i) => <PaperStamp key={code} code={code} size={50} turn={i % 2 ? 4 : -4} />)}</div>{c.codes.length > 1 && <div style={{ ...muted(t), marginTop: 9 }}>{listOf(c.codes.map(nameOf))}</div>}</div>;
       const like = likes?.find((l) => l.handle === c.who.handle && l.card === c.id), place = nameOf(c.code), city = c.cities[0]?.split(',')[0];
@@ -379,7 +396,7 @@ export function makeSocial(deps: Deps) {
         </div>
         {c.who.me ? like && like.likes > 0 && <div style={{ ...row, gap: 7, marginTop: 10, fontSize: 13 }}><span style={{ color: t.wish, display: 'flex' }}><Icon name="heart" size={16} fill /></span>{like.names?.length ? `${listOf(like.names.map(first))} ${like.names.length === 1 ? 'likes' : 'like'} this` : like.likes}</div>
           : <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7, marginTop: 10 }}>
-            {likes && <button aria-pressed={!!like?.mine} aria-label={`Like, ${like?.likes ?? 0}`} onClick={() => heart(c, like)} style={{ ...pill(t), ...(like?.mine && { color: t.wish, borderColor: t.wish }) }}><Icon name="heart" size={16} fill={!!like?.mine} />{like?.likes ? like.likes : 'Like'}</button>}
+            {likes && <button aria-pressed={!!like?.mine} aria-label={`Like, ${like?.likes ?? 0}`} onClick={() => heart(c, like)} style={{ ...pill(t), ...(like?.mine && { color: t.wish, border: `1px solid ${t.wish}` }) }}><Icon name="heart" size={16} fill={!!like?.mine} />{like?.likes ? like.likes : 'Like'}</button>}
             {wish(c.code)}
             <button onClick={() => ask(`How was ${city ?? place}? I saw your postcard on Safarpolis.`)} aria-label={`Ask ${name} about ${city ?? place}`} style={pill(t)}><Icon name="chat" size={15} />Ask</button>
           </div>}
@@ -404,5 +421,5 @@ export function makeSocial(deps: Deps) {
     );
   }
 
-  return { Ranking, Versus, Departures, Postcards };
+  return { Ranking, Versus, Departures, Postcards, StatusPick };
 }

@@ -7,7 +7,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchStore, updateApp } from './patch-app.mjs';
+import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
@@ -60,11 +60,11 @@ const changed = {
   [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
   [fileOf('cloud')]: (c) => patchCloud(c, made['photo-links']),
   [fileOf('busy')]: (c) => patchGames(c, made.games),
-  [fileOf('backend')]: (c) => patchBackend(c, made.countries),
+  [fileOf('backend')]: async (c) => patchSaveTrip(await patchBackend(c, made.countries)),
   [fileOf('moderation')]: patchStore,
   [fileOf('PlacesView')]: async (c) => patchStamps(await patchPlaces(c, made.parts)),
   [fileOf('FriendsView')]: (c) => patchFriends(c, made.social, from),
-  [fileOf('CalendarView')]: (c) => patchCalendar(c, made.social, from),
+  [fileOf('CalendarView')]: async (c) => patchTripStatus(await patchCalendar(c, made.social, from)),
   [fileOf('FeedView')]: (c) => patchFeed(c, made.social, from),
   [fileOf('SocialView')]: patchSocialView,
   [fileOf('StatsView')]: (c) => patchStats(c, made.stats, cities, known),

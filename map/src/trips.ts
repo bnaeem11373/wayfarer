@@ -1,7 +1,7 @@
 /** Turns the trips saved in the app into places on the map, and into a route for the replay. */
 import { findCities, plain } from './search';
 
-export interface Trip { cities: string[]; month: string; nights: number | null; rating: number; notes: string }
+export interface Trip { cities: string[]; month: string; nights: number | null; rating: number; notes: string; /** Confirmed, for a trip that is still to come. */ booked?: boolean }
 export interface Spot { name: string; key: string; lon: number; lat: number; planned: boolean }
 /** A country, or a city or state inside it. Without lon and lat it still has to be looked up. */
 export interface Place { key: string; city?: string; lon?: number; lat?: number }

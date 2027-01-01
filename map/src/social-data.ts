@@ -1,5 +1,4 @@
 /** What the Social tab shows, worked out from your travels and your friends'. No screens here. */
-import { firstYear } from './stats';
 import { isPlanned, thisMonth, type Trip } from './trips';
 
 export interface Traveler {
@@ -35,11 +34,10 @@ export function travelersOf(state: any, nameOf: (friend: any) => string): Travel
 
 // ---- Podium ----
 export interface Place { who: Traveler; count: number; rank: number }
-/** `year` counts countries first visited in that year, without home. The same number shares a place. */
-export function rankingOf(all: Traveler[], year?: number): Place[] {
-  const count = (p: Traveler) => (year ? p.codes.filter((c) => c !== p.home && firstYear({ visited: p.codes, trips: p.trips, visitedAt: p.visitedAt }, c) === year).length : p.count);
-  const rows = all.map((who) => ({ who, count: count(who) })).sort((a, b) => b.count - a.count || Number(b.who.me) - Number(a.who.me) || a.who.name.localeCompare(b.who.name));
-  return rows.map((r) => ({ ...r, rank: rows.findIndex((x) => x.count === r.count) + 1 }));
+/** The same number shares a place. */
+export function rankingOf(all: Traveler[]): Place[] {
+  const rows = [...all].sort((a, b) => b.count - a.count || Number(b.me) - Number(a.me) || a.name.localeCompare(b.name));
+  return rows.map((who) => ({ who, count: who.count, rank: rows.findIndex((x) => x.count === who.count) + 1 }));
 }
 /** What it takes to get past the next one, or how far you are ahead. */
 export function chaseOf(places: Place[]): { text: string; done: number; of: number } | null {
@@ -51,16 +49,17 @@ export function chaseOf(places: Place[]): { text: string; done: number; of: numb
   const next = places.filter((p) => !p.who.me)[0], lead = me.count - next.count;
   return lead ? { text: `You are ${lead} ahead of ${first(next.who.name)}`, done: 1, of: 1 } : { text: `${countries(1)} and you pass ${first(next.who.name)}`, done: me.count, of: me.count + 1 };
 }
-const datedTrips = (p: Traveler) => Object.entries(p.trips).flatMap(([code, trips]) => list(trips).filter((t) => MONTH.test(t?.month ?? '')).map((t) => ({ code, month: t.month as string, cities: list(t.cities).filter((c) => typeof c === 'string' && c.trim()) as string[] })));
+const datedTrips = (p: Traveler) => Object.entries(p.trips).flatMap(([code, trips]) => list(trips).filter((t) => MONTH.test(t?.month ?? '')).map((t) => ({ code, month: t.month as string, booked: t.booked === true, maybe: t.booked === false, cities: list(t.cities).filter((c) => typeof c === 'string' && c.trim()) as string[] })));
 /** Where someone went last, as far as they told the app. */
 export const lastOf = (p: Traveler) => datedTrips(p).filter((t) => t.month <= thisMonth()).sort((a, b) => b.month.localeCompare(a.month))[0];
 
 // ---- Departures ----
-export interface Departure { id: string; who: Traveler; code: string; month: string; cities: string[] }
+export interface Departure { id: string; who: Traveler; code: string; month: string; cities: string[]; /** Confirmed, and not just an idea. Says nothing once the month is over. */ booked: boolean; /** Said to be only a plan, also in the month itself. */ maybe: boolean }
 export function departuresOf(all: Traveler[]): Departure[] {
   const rows = new Map<string, Departure>();
-  for (const who of all) for (const { code, month, cities } of datedTrips(who)) {
-    const id = `${who.handle}:${code}:${month}`, row = rows.get(id) ?? { id, who, code, month, cities: [] };
+  for (const who of all) for (const { code, month, cities, booked, maybe } of datedTrips(who)) {
+    const id = `${who.handle}:${code}:${month}`, row = rows.get(id) ?? { id, who, code, month, cities: [], booked, maybe };
+    row.booked &&= booked; row.maybe &&= maybe;
     row.cities.push(...cities.filter((c) => !row.cities.includes(c)));
     rows.set(id, row);
   }
@@ -75,15 +74,15 @@ export function meetingsOf(rows: Departure[], now = thisMonth()) {
 export type Card = { id: string; who: Traveler; at: number } & (
   | { kind: 'trip'; code: string; month: string; cities: string[]; photo?: string }
   | { kind: 'added'; codes: string[] }
-  | { kind: 'plan'; code: string; month: string; cities: string[] });
+  | { kind: 'plan'; code: string; month: string; cities: string[]; booked: boolean });
 const middle = (month: string) => new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 15).getTime();
 
 /** One card for every dated trip, and one for the countries someone added in a day without saying when they were there. */
 export function cardsOf(all: Traveler[], now = Date.now()): Card[] {
   const cards: Card[] = [];
-  for (const { id, who, code, month, cities } of departuresOf(all)) {
-    const planned = isPlanned({ month } as Trip);
-    if (planned) { if (!who.me) cards.push({ kind: 'plan', id: `plan:${id}`, who, code, month, cities, at: middle(month) }); continue; }
+  for (const { id, who, code, month, cities, booked, maybe } of departuresOf(all)) {
+    const planned = isPlanned({ month } as Trip) || (maybe && month === thisMonth());
+    if (planned) { if (!who.me) cards.push({ kind: 'plan', id: `plan:${id}`, who, code, month, cities, booked, at: middle(month) }); continue; }
     const photo = list(who.photos[code]).find((x) => typeof x === 'string' && x);
     cards.push({ kind: 'trip', id: `${code}:${month}`, who, code, month, cities, photo, at: Math.min(middle(month), now) });
   }

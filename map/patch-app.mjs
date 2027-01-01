@@ -358,3 +358,20 @@ export function patchFeedWords(code) {
   for (const [from, to] of words) { if (code.split(from).length !== 2) throw new Error(`The App file does not say: ${from.slice(0, 40)}`); code = code.replace(from, () => to); }
   return code;
 }
+
+const swapAll = (code, what, pairs) => { for (const [from, to] of pairs) { if (code.split(from).length !== 2) throw new Error(`${what} does not have: ${from.slice(0, 60)}`); code = code.replace(from, () => to); } return code; };
+/** A trip that is still to come is a plan or confirmed: `booked` on the trip. The sheet asks, the board can change it. */
+export const patchTripStatus = (code) => (code.includes('StatusPick') ? code : swapAll(code, 'The calendar file', [
+  ['var S=__makeSocial(', 'var __social=__makeSocial('],
+  ['RemoveSheet:w}).Departures;', 'RemoveSheet:w,confirm:async(e,t,n)=>{let i=r().trips?.[e]??[];for(let r=0;r<i.length;r++)i[r].month===t&&await l.places.saveTripAt(e,r,{...i[r],booked:n})}}),S=__social.Departures;'],
+  ['[C,w2]=(0,p.useState)(``)', '[C,w2]=(0,p.useState)(``),[__sure,__setSure]=(0,p.useState)(!1)'],
+  ['{cities:y,month:e2,nights:null,rating:0,notes:``}', '{cities:y,month:e2,nights:null,rating:0,notes:``,...e2>=n2&&{booked:__sure}}'],
+  ['!g&&E.length>0&&(0,m.jsx)(`div`,{style:{', '!g&&E.length>0&&(0,m.jsx)(`div`,{style:{flexShrink:0,'],
+  ['onClick:()=>{A()},style:{height:46,', 'onClick:()=>{A()},style:{flexShrink:0,height:46,'],
+  ['C&&(0,m.jsx)(`div`,{style:{fontSize:13,color:d2.danger}', 'e2>=n2&&g&&(0,m.jsx)(`div`,{style:{display:`flex`,flexShrink:0},children:(0,m.jsx)(__social.StatusPick,{t:d2,on:__sure,set:__setSure})}),C&&(0,m.jsx)(`div`,{style:{fontSize:13,color:d2.danger}'],
+]));
+/** Saving a trip keeps whether it is confirmed, also from sheets that do not know about it. */
+export const patchSaveTrip = (code) => (code.includes('.booked') ? code : swapAll(code, 'The data file', [
+  ['notes:n2.notes.slice(0,280)}', 'notes:n2.notes.slice(0,280),...typeof n2.booked==`boolean`&&{booked:n2.booked}}'],
+  ['(r3[t2]=o2,c2=t2)', '(r3[t2]={...typeof r3[t2].booked==`boolean`&&{booked:r3[t2].booked},...o2},c2=t2)'],
+]));
