@@ -299,3 +299,62 @@ export const patchStats = (code, stats, cities, citiesName) => patchFile(code, {
   swap(year, 'CallExpression', (c) => c === 'g.map(e=>c(e))', '0', 'year middles');
   s.prepend(`import{makeTravels as __makeTravels}from"./${stats}";import{${citiesName} as __known}from"./${cities}";`);
 });
+
+/** Where a built file gets one of the app's own things from: `import{a as b}` of `file`, with the name it has here. */
+const partsOf = (jsx, react, more) => `{React:${react},sound:__sound,Stamp:__Stamp,continentOf:__continentOf,nameOf:${more.nameOf},friendName:${more.friendName},headingFont:${more.font},useStore:${more.store},themeOf:${more.theme},sync:()=>__cloud().then(e=>e.syncFriends())`;
+const socialImports = (social, { cloud, places, moderation, feedback }) => `import{makeSocial as __makeSocial}from"./${social}";import{r as __Stamp}from"./${places}";import{l as __continentOf,m as __friendName}from"./${moderation}";import{t as __sound}from"./${feedback}";const __cloud=()=>import(\`./${cloud}\`).then(e=>e.c);`;
+
+/** The friends page: a podium of passports, and you against one friend. Adding, accepting, nicknames and games stay the app's own. */
+export const patchFriends = (code, social, files) => patchFile(code, { social }, 'The friends file', ({ s, fns, only, text, must }) => {
+  const list = fns.get('ae'), one = fns.get('re');
+  must(list && one, 'pages');
+  const root = only(list, 'ReturnStatement', (c) => c.includes('`Games`') && c.includes('padding:`0 16px`'), 'list').argument.arguments[1].properties.find((q) => q.key.name === 'children').value;
+  const game = root.elements.find((n) => text(n).startsWith('s&&')), friend = root.elements.find((n) => text(n).startsWith('E&&'));
+  must(game && friend && text(game).includes('onExit:()=>c(!1)'), 'what opens on top');
+  s.overwrite(root.start, root.end, `[${text(friend)},${text(game)},(0,B.jsx)(__social.Ranking,{state:e,t:a,loggedIn:C,covered:s||!!E,text:u,setText:e=>{d(e),h(null)},note:p,add:D,pending:C?x:[],accept:O,open:v,games:e=>{try{e&&sessionStorage.setItem(\`wayfarer.open-match\`,e)}catch{}c(!0)}})]`);
+
+  const kids = only(one, 'ArrayExpression', (c, n) => n.elements.length > 9 && c.includes('Back to friends') && c.includes('Remove friend'), 'friend page'), parts = kids.elements.map(text);
+  const find = (mark, part) => { const hits = parts.filter((c) => c.includes(mark)); must(hits.length === 1, `${part} (${hits.length})`); return hits[0]; };
+  const old = [find('Back to friends', 'top'), find('(ie,{', 'circles'), find('Ask `', 'wish list'), find('Head to head', 'games'), find("'s passport`", 'passport')];
+  const names = [find('placeholder:`Nickname`', 'nickname'), find('Only you see this', 'nickname hint')], end = find('Remove friend', 'remove');
+  const middle = parts.filter((c) => !old.includes(c) && !names.includes(c) && c !== end && !/^[xy]&&/.test(c)), over = parts.filter((c) => /^[xy]&&/.test(c));
+  must(middle.length === 5 && over.length === 2, `friend parts ${middle.length} ${over.length}`);
+  s.overwrite(kids.start, kids.end, `[(0,B.jsx)(__social.Versus,{state:r,friend:e,codes:D,t:s,won:N,lost:R,back:n,challenge:()=>f(!0),passport:()=>g(!0),photo:()=>S(!0)}),${[...middle, ...names.map((c) => c.replace('flex:1,height:38', 'flex:1,minWidth:0,height:38')), end, ...over].join(',')}]`);
+  s.append(`;var __social=__makeSocial(${partsOf('B', 'z', { nameOf: 'c', friendName: '__friendName', font: 'o', store: 't', theme: 'l' })},matches:E});`);
+  s.prepend(socialImports(social, files));
+});
+
+/** The calendar becomes a departures board, with the app's own sheets to add and remove a trip. */
+export const patchCalendar = (code, social, files) => patchFile(code, { social }, 'The calendar file', ({ s, fn, fns, text, must }) => {
+  must(text(fns.get('T')).includes('Plan a trip') && text(fns.get('w')).includes('Removing…'), 'sheets');
+  fn('S', 'visibilitychange', `var S=__makeSocial(${partsOf('m', 'p', { nameOf: 's', friendName: '__friendName', font: 'a', store: 't', theme: 'c' })},AddSheet:T,RemoveSheet:w}).Departures;`);
+  s.prepend(socialImports(social, files));
+});
+
+/** Real trips of friends in place of the made-up travelers. */
+export const patchFeed = (code, social, files) => patchFile(code, { social }, 'The feed file', ({ s, fn }) => {
+  fn('b', 'feed.list', `var b=__makeSocial(${partsOf('', 'd', { nameOf: 'r', friendName: '__friendName', font: 'n', store: 't', theme: 'i' })},places:s.places,likes:{load:async()=>{let{n:e}=await import("./${files.cloud}"),t=await e.rpc("card_likes_near_me");if(t.error)throw t.error;return t.data},give:async(e,t,n)=>{let{n:r}=await import("./${files.cloud}"),i=await r.rpc("like_card",{owner_handle:e,card_id:t,liked:n});if(i.error)throw i.error}}}).Postcards;`);
+  s.prepend(socialImports(social, files));
+});
+
+/** The three pages of the Social tab. Another page can ask for one of them. */
+export function patchSocialView(code) {
+  if (code.includes('`wayfarer-social`')) return code;
+  const from = 'return window.addEventListener(`wayfarer-play-match`,e),()=>window.removeEventListener(`wayfarer-play-match`,e)';
+  for (const part of [from, '[`calendar`,`Calendar`]']) if (code.split(part).length !== 2) throw new Error(`The Social file is not the file this was written for: ${part}`);
+  return code.replace('[`calendar`,`Calendar`]', '[`calendar`,`Trips`]')
+    .replace(from, 'let __go=e=>d(e.detail);return window.addEventListener(`wayfarer-social`,__go),window.addEventListener(`wayfarer-play-match`,e),()=>{window.removeEventListener(`wayfarer-social`,__go),window.removeEventListener(`wayfarer-play-match`,e)}');
+}
+
+/** What the app says about the Feed, now that it shows trips of friends. */
+export function patchFeedWords(code) {
+  if (code.includes('Hearts you gave')) return code;
+  const words = [
+    ['[`Community feed`,`No harassment, hate speech, spam or sexual content. Report posts or comments that break these rules, and block anyone you don\'t want to hear from. Reported content is hidden and reviewed; we remove content and suspend accounts that break the rules.`]',
+      '[`Postcards`,`Trips you give a month show up as postcards for the friends you accepted, with your first photo from there. No hate speech, spam or sexual content in names, notes or photos. Remove a friend to stop sharing with them. We remove content and suspend accounts that break the rules.`]'],
+    ['friends, game scores, and settings', 'friends, hearts on postcards, game scores, and settings'],
+    ['`Your Feed posts, comments and likes`', '`Hearts you gave and got on postcards`'],
+  ];
+  for (const [from, to] of words) { if (code.split(from).length !== 2) throw new Error(`The App file does not say: ${from.slice(0, 40)}`); code = code.replace(from, () => to); }
+  return code;
+}

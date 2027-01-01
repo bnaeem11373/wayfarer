@@ -10,6 +10,7 @@ The passport covers are drawn here too, one for each achievement that unlocks on
 - `src/passport-card.tsx` is the passport on the profile, `states-map.tsx` the 50 states, `games.tsx` the maps of the matches, `stats.ts` the miles and years.
 - `src/photo-links.ts` keeps photos private. The `trip-photos` storage is closed, so the app asks for links that work for a day (only the owner and accepted friends get them) and saves plain addresses on the account. It also removes the place from older photos and puts the photos themselves into the export. The server side is in `server/supabase/migrations/0003_private_photos.sql`.
 - `src/passport-page.tsx` is the ID page inside the passport and the window for its photo. `passport-paper.ts` gives the paper a little of the cover's color and decides which stamps show a date (only countries with a dated trip).
+- `src/social.tsx` is the Social tab: the podium, you against a friend, the departures board and the postcards. `social-data.ts` works out what they show. Hearts on postcards need `server/supabase/migrations/0004_card_likes.sql`; without it the cards have no heart button.
 - `src/countries.json` and `us-shapes.json` are the outlines the app always had, packed smaller by `make-countries.mjs` and `make-us.mjs`.
 - `patch-app.mjs` swaps these into the built app, whose own source is not in this repository.
 

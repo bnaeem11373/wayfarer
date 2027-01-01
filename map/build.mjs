@@ -7,7 +7,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchApp, patchBackend, patchCloud, patchCovers, patchExport, patchGames, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSplash, patchStamps, patchStats, patchStore, updateApp } from './patch-app.mjs';
+import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchStore, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
@@ -25,8 +25,8 @@ const hash = (...parts) => createHash('sha256').update(parts.join('\0')).digest(
 const list = () => fs.readdirSync(assets);
 
 // 1. Files made here
-const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts', 'photo-links': 'photo-links.ts' };
-const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|photo-links|chunk)-/.test(f));
+const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts', 'photo-links': 'photo-links.ts', social: 'social.tsx' };
+const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|photo-links|social|chunk)-/.test(f));
 const libDir = path.join(here, 'node_modules/maplibre-gl');
 const worker = (await transform(fs.readFileSync(path.join(libDir, 'dist/maplibre-gl-worker.mjs'), 'utf8'), { minify: true, target: 'es2022', format: 'esm', legalComments: 'inline' })).code;
 const workerFile = `map-worker-${hash(worker)}.js`;
@@ -49,11 +49,12 @@ const pages = fs.readFileSync(path.join(out, 'index.html'), 'utf8').match(/asset
 const appFile = read(pages).match(/import\(`\.\/(App-[\w-]+\.js)`\)/)?.[1] ?? read(pages).match(/\.\/(App-[\w-]+\.js)/)[1];
 const fileOf = (name) => list().find((f) => f.startsWith(`${name}-`) && f.endsWith('.js'));
 const cities = fileOf('topCities'), known = read(appFile).match(/import\s*\{([^}]*)\}\s*from\s*["`]\.\/topCities/)[1].match(/(\w+) as Pe\b/)[1];
+const from = { cloud: fileOf('cloud'), places: fileOf('PlacesView'), moderation: fileOf('moderation'), feedback: fileOf('feedback') };
 const changed = {
   [appFile]: async (app) => {
     app = patchSplash(app, made.splash);
     app = /map-screen-\w+\.js/.test(app) ? await updateApp(app, made['map-screen']) : await patchApp(app, made['map-screen']);
-    return patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links']);
+    return patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links']));
   },
   [fileOf('FlipBook')]: async (c) => patchPages(await patchCovers(c, made.covers)),
   [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
@@ -62,6 +63,10 @@ const changed = {
   [fileOf('backend')]: (c) => patchBackend(c, made.countries),
   [fileOf('moderation')]: patchStore,
   [fileOf('PlacesView')]: async (c) => patchStamps(await patchPlaces(c, made.parts)),
+  [fileOf('FriendsView')]: (c) => patchFriends(c, made.social, from),
+  [fileOf('CalendarView')]: (c) => patchCalendar(c, made.social, from),
+  [fileOf('FeedView')]: (c) => patchFeed(c, made.social, from),
+  [fileOf('SocialView')]: patchSocialView,
   [fileOf('StatsView')]: (c) => patchStats(c, made.stats, cities, known),
 };
 const patched = await Promise.all(Object.entries(changed).map(async ([file, patch]) => [file, await patch(read(file))]));
@@ -87,5 +92,5 @@ fs.writeFileSync(index, swap(fs.readFileSync(index, 'utf8')));
 fs.writeFileSync(path.join(out, 'version.txt'), String(Date.now()));
 
 const size = (f) => `${Math.round(fs.statSync(path.join(assets, f)).size / 1024)} KB`;
-for (const f of list().filter((f) => /^(App|map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|backend|moderation|PlacesView|FlipBook|PassportView)-.*js$/.test(f))) console.log(f, size(f));
+for (const f of list().filter((f) => /^(App|map-screen|worldmap|map-worker|covers|splash|games|parts|stats|social|countries|us-shapes|backend|moderation|PlacesView|FlipBook|PassportView)-.*js$/.test(f))) console.log(f, size(f));
 console.log('renamed', names.size, 'files');
