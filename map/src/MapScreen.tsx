@@ -294,7 +294,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
 
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' }}>
-        {plan && <RoutePlanner t={t} visits={visits} plan={plan} home={home} anywhere={owner} countries={deps.countries} states={states} findCities={(q) => findCities(q, BASE, 2000)} nameOf={nameOf} sound={sound} headingFont={deps.headingFont} onChange={changePlan} onStart={startReplay} onClose={() => setPlan(null)} />}
+        {plan && <RoutePlanner t={t} visits={visits} plan={plan} home={home} anywhere={owner} spots={spots} countries={deps.countries} states={states} findCities={(q) => findCities(q, BASE, 2000)} nameOf={nameOf} sound={sound} headingFont={deps.headingFont} onChange={changePlan} onStart={startReplay} onClose={() => setPlan(null)} />}
         {tripFor && <TripSheet code={tripFor} onClose={() => setTripFor(null)} />}
 
         {!route && <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 16px 8px' }}>
