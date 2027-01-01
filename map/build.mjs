@@ -7,7 +7,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchFriendHome, patchHome, patchHomeList, patchLandmarkList, patchLandmarks, patchLandmarkSpots, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
+import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchEditButton, patchEditPage, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchFriendHome, patchHome, patchHomeList, patchLandmarkList, patchLandmarks, patchLandmarkSpots, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
@@ -54,9 +54,9 @@ const changed = {
   [appFile]: async (app) => {
     app = patchSplash(app, made.splash);
     app = /map-screen-\w+\.js/.test(app) ? await updateApp(app, made['map-screen']) : await patchApp(app, made['map-screen']);
-    return patchLandmarkSpots(patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links'])), made.landmarks);
+    return patchEditButton(patchLandmarkSpots(patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links'])), made.landmarks));
   },
-  [fileOf('FlipBook')]: async (c) => patchPages(await patchCovers(c, made.covers)),
+  [fileOf('FlipBook')]: async (c) => patchEditPage(patchPages(await patchCovers(c, made.covers))),
   [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
   [fileOf('cloud')]: (c) => patchFriendHome(patchCloud(c, made['photo-links'])),
   [fileOf('busy')]: (c) => patchGames(c, made.games),

@@ -411,3 +411,16 @@ export const patchHomeList = (code, file) => newest(code, 'home', file) ?? `impo
   ['onRemove:()=>{I2(_2),v2(null)}', 'onRemove:_2===__home(e2)?void 0:()=>{I2(_2),v2(null)}'],
   ['u3=H(l3)||(y2===`visited`?`Tap for details`', 'u3=H(l3)||(y2===`visited`?t2===__home(e2)?`Home`:`Tap for details`'],
 ])}`;
+
+/** The profile card gets a button to edit it, and the pencil sits on the photo it belongs to. */
+export const patchEditButton = (code) => (code.includes('"Edit profile"') ? code : swapAll(code, 'The App file', [
+  ['onFiles:e4=>O2(e4[0]),style:{cursor:`pointer`,flexShrink:0}', 'onFiles:e4=>O2(e4[0]),style:{cursor:`pointer`,flexShrink:0,position:`relative`}'],
+  ['children:d2.bio||`Add a short bio`})]})]}),', 'children:d2.bio||`Add a short bio`})]}),(0,L.jsxs)(`button`,{"aria-label":"Edit profile",onClick:()=>{P(`tap`);l2(true)},style:{alignSelf:`flex-start`,flexShrink:0,height:36,minWidth:36,padding:window.innerWidth<350?0:`0 12px`,justifyContent:`center`,display:`inline-flex`,alignItems:`center`,gap:6,borderRadius:999,border:`1.5px solid ${o2.accent}`,background:`transparent`,color:o2.ink,fontSize:13,fontWeight:700,cursor:`pointer`},children:[(0,L.jsx)(`svg`,{width:14,height:14,viewBox:`0 0 24 24`,fill:`none`,stroke:`currentColor`,strokeWidth:2.2,strokeLinecap:`round`,strokeLinejoin:`round`,"aria-hidden":true,children:(0,L.jsx)(`path`,{d:`M4 20h4L19 9l-4-4L4 16z`})}),window.innerWidth<350?null:`Edit`]})]}),'],
+]));
+/** The edit page: the fields scroll, so Save is always in view, and a home that is not set says so. */
+export const patchEditPage = (code) => (code.includes('`Not set`') ? code : swapAll(code, 'The profile file', [
+  ['gap:12,padding:`0 16px 12px`},children:[(0,v.jsxs)(`div`,{style:{display:`flex`,alignItems:`center`,gap:14},children:[(0,v.jsx)(b,{size:72,', 'gap:12,padding:`0 16px 12px`},children:[(0,v.jsxs)(`div`,{className:`wf-scroll`,style:{flex:1,minHeight:0,display:`flex`,flexDirection:`column`,gap:12,overflowY:`auto`,WebkitOverflowScrolling:`touch`,overscrollBehavior:`contain`,margin:`0 -16px`,padding:`0 16px 4px`},children:[(0,v.jsxs)(`div`,{style:{display:`flex`,alignItems:`center`,gap:14},children:[(0,v.jsx)(b,{size:72,'],
+  ['children:s.map(e3=>(0,v.jsx)(`option`,{value:e3.code,children:e3.name},e3.code))', 'children:[(0,v.jsx)(`option`,{value:``,children:`Not set`},``),...s.map(e3=>(0,v.jsx)(`option`,{value:e3.code,children:e3.name},e3.code))]'],
+  ['(0,v.jsxs)(`div`,{style:{flex:1,minHeight:0},children:[(0,v.jsx)(`div`,{style:{fontSize:12,color:x2.muted,marginBottom:6},children:`Pin up to 3 badges`})', '(0,v.jsxs)(`div`,{style:{flexShrink:0},children:[(0,v.jsx)(`div`,{style:{fontSize:12,color:x2.muted,marginBottom:6},children:`Pin up to 3 badges`})'],
+  ['children:e3.name},e3.id)})})]}),(0,v.jsxs)(`div`,{style:{display:`flex`,gap:8},children:[(0,v.jsx)(`button`,{onClick:()=>{M2(S2),', 'children:e3.name},e3.id)})})]})]}),(0,v.jsxs)(`div`,{style:{display:`flex`,gap:8,flexShrink:0},children:[(0,v.jsx)(`button`,{onClick:()=>{M2(S2),'],
+]));
