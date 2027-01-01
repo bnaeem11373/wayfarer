@@ -1,62 +1,56 @@
 /**
- * The world map: one engine for the 3D globe and the flat 2D map, in the clean and realistic looks.
+ * The world map: one engine for the 3D globe and the flat 2D map.
  * It knows nothing about React. MapScreen.tsx creates it once and calls update() when something changes.
  */
 import * as maplibre from 'maplibre-gl';
-import type { Feature, FeatureCollection, Position } from 'geojson';
-import { borderLines, lines, ringsOf } from './borders';
-import { paletteFor, type AppTheme, type Look, type MapPalette } from './palettes';
+import type { Feature, FeatureCollection } from 'geojson';
+import { linesFor, mix, type AppTheme } from './palettes';
+import stateList from './states.json';
+import world from './world.json';
 
 export type View = '2d' | '3d';
 export type Status = 'visited' | 'wish' | '';
 export interface Pin { id: string; lat: number; lon: number }
-
-/** Country facts, supplied by the app. */
-export interface WorldData {
-  countries: Feature[];
-  /** Land that is not a country in the app, such as disputed islands. Drawn, never tappable. */
-  otherLand: Feature[];
-  keyOf(f: Feature): string;
-  nameOf(key: string): string;
-  centerOf(key: string): { lon: number; lat: number; area: number };
-  countryAt(lon: number, lat: number): string | null | undefined;
-  citiesOf(key: string): { name: string; lat: number; lon: number }[];
-  regionsOf(key: string): Promise<Position[][] | null>;
-  usStates: FeatureCollection;
-}
+type Box = [west: number, south: number, east: number, north: number];
 
 export interface MapState {
   theme: AppTheme;
-  look: Look;
   view: View;
   statusOf(key: string): Status;
   pins: Pin[];
   selected: string | null;
+  /** A state or city picked in search, marked on the map. */
+  found: { name: string; lon: number; lat: number } | null;
   /** Stops the slow spin, for example while a country card is open. */
   paused: boolean;
 }
 
 export interface WorldMap {
   update(next: Partial<MapState>): void;
-  flyTo(key: string): void;
+  flyToCountry(key: string): void;
+  flyToBox(lon: number, lat: number, box: Box): void;
+  flyToPoint(lon: number, lat: number): void;
   zoomBy(factor: number): void;
   reset(): void;
   destroy(): void;
 }
 
+/** key: [name if the app does not list it, lon, lat, area, box] */
+const places = world.places as unknown as Record<string, [string, number, number, number, Box]>;
+const states = stateList as unknown as [name: string, code: string, lon: number, lat: number, area: number, box: Box][];
+
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] };
 const HOME = { '3d': { lon: 15, lat: 18 }, '2d': { lon: 12, lat: 30 } };
-const MAX_ZOOM = 8;
-const DETAIL_ZOOM = 3;
+const TILE_ZOOM = 6;
+const MAX_ZOOM = 10;
 const SPIN_DELAY = 7000;
 const SPIN_SPEED = 4.5; // degrees a second for the whole globe
 const UNROLL_MS = 900;
 // The first name only carries the weight: the map reads it from the name, then uses the phone's own font.
 const FONT = ['Map Semibold', 'ui-rounded', 'system-ui', 'sans-serif'];
 const FONT_SMALL = ['Map Medium', 'ui-rounded', 'system-ui', 'sans-serif'];
-const STARS =
-  'radial-gradient(1px 1px at 22px 34px,#fff9,#0000),radial-gradient(1px 1px at 118px 92px,#fff7,#0000),radial-gradient(1.4px 1.4px at 74px 158px,#fffb,#0000),' +
-  'radial-gradient(1px 1px at 176px 22px,#fff6,#0000),radial-gradient(1px 1px at 158px 186px,#fff8,#0000),radial-gradient(1px 1px at 40px 112px,#fff5,#0000)';
+const SHORT: Record<string, string> = { 'Hong Kong S.A.R.': 'Hong Kong', 'Macao S.A.R': 'Macau', Aland: 'Åland Islands', 'Saint Barthelemy': 'Saint Barthélemy' };
+const NO_NAME = /Spratly|Siachen|Bajo Nuevo|Serranilla|Scarborough/;
 
 const point = (lon: number, lat: number, properties: object): Feature => ({
   type: 'Feature', properties, geometry: { type: 'Point', coordinates: [lon, lat] },
@@ -65,86 +59,89 @@ const collection = (features: Feature[]): FeatureCollection => ({ type: 'Feature
 const status = (visited: any, wish: any, none: any): any => [
   'match', ['coalesce', ['feature-state', 'status'], ''], 'visited', visited, 'wish', wish, none,
 ];
+const byZoom = (...stops: any[]): any => ['interpolate', ['linear'], ['zoom'], ...stops];
 
-function graticule(): FeatureCollection {
-  const out: Position[][] = [];
-  for (let lon = -180; lon < 180; lon += 30) out.push(Array.from({ length: 33 }, (_, i) => [lon, -80 + i * 5]));
-  for (let lat = -60; lat <= 60; lat += 30) out.push(Array.from({ length: 73 }, (_, i) => [-180 + i * 5, lat]));
-  return lines(out);
+/** Which tiles hold anything. Empty ocean is never requested. */
+const tileBits = Uint8Array.from(atob(world.tiles), (c) => c.charCodeAt(0));
+function hasTile(z: number, x: number, y: number) {
+  const i = (4 ** z - 1) / 3 + x * 2 ** z + y;
+  return (tileBits[i >> 3] >> (i & 7)) & 1;
+}
+let tileBase = '';
+maplibre.addProtocol('world', async ({ url }, { signal }) => {
+  const [z, x, y] = url.slice('world://'.length).split('/').map(Number);
+  if (!hasTile(z, x, y)) return { data: new ArrayBuffer(0) };
+  const r = await fetch(`${tileBase}tiles/${z}/${x}/${y}.pbf`, { signal });
+  if (!r.ok) throw new Error(`Map tile ${z}/${x}/${y}: ${r.status}`);
+  return { data: await r.arrayBuffer() };
+});
+
+/** Bigger cities first. The one picked in search has its own marker, so its usual name steps aside. */
+function cityFilter(except = ''): any {
+  const at = (z: number) => ['all', ['<=', ['get', 'z'], z], ['!=', ['get', 'name'], except]];
+  const steps: any[] = ['step', ['zoom'], at(3)];
+  for (let z = 4; z <= MAX_ZOOM; z++) steps.push(z, at(z));
+  return steps;
+}
+function stateFilter(except = ''): any {
+  const at = (area: number) => ['all', ['>=', ['get', 'area'], area], ['!=', ['get', 'name'], except]];
+  return ['step', ['zoom'], at(25), 3.4, at(8), 4.2, at(0.4), 6, at(0)];
 }
 
-function buildStyle(data: WorldData, assets: string): maplibre.StyleSpecification {
-  const seen = new Set<string>();
-  const labels: Feature[] = [];
-  for (const f of data.countries) {
-    const key = data.keyOf(f);
-    if (!key || seen.has(key)) continue;
-    seen.add(key);
-    const c = data.centerOf(key);
-    if (c.area >= 0) labels.push(point(c.lon, c.lat, { key, name: data.nameOf(key), area: c.area }));
-  }
-  const shapes = data.countries
-    .filter((f) => data.keyOf(f) && f.geometry)
-    .map((f) => ({ type: 'Feature' as const, properties: { key: data.keyOf(f), area: data.centerOf(data.keyOf(f)).area }, geometry: f.geometry }));
-  const states = (data.usStates.features ?? []).flatMap((f) => {
-    const lon = Number(f.properties?.longitude), lat = Number(f.properties?.latitude);
-    return Number.isFinite(lon) && Number.isFinite(lat) ? [point(lon, lat, { name: f.properties!.name })] : [];
-  });
-  const geojson = (d: FeatureCollection, more = {}): any => ({ type: 'geojson', data: d, tolerance: 0.2, maxzoom: 7, ...more });
-  const imagery = (set: string): any => ({
-    type: 'raster', tiles: [`${assets}map-tiles/${set}/{z}/{x}/{y}.webp`], tileSize: 512, maxzoom: 4,
+function buildStyle(nameOf: (key: string) => string): maplibre.StyleSpecification {
+  const labels = Object.entries(places).flatMap(([key, [own, lon, lat, area]]) => {
+    if (NO_NAME.test(own)) return [];
+    // Antarctica is huge on paper, but its name should never push another one away.
+    return [point(lon, lat, { key, name: own ? SHORT[own] ?? own : nameOf(key), area: own === 'Antarctica' ? 8 : area, listed: !own })];
   });
   const text = (size: any, more = {}): any => ({
     'text-field': ['get', 'name'], 'text-font': FONT_SMALL, 'text-size': size, 'text-padding': 3, 'text-max-width': 8, ...more,
   });
-  const fadeIn = (from: number, to: number, max = 1): any => ['interpolate', ['linear'], ['zoom'], from, 0, to, max];
-  const round: any = { 'line-join': 'round', 'line-cap': 'round' };
-  const isArea = (min: number): any => ['>=', ['get', 'area'], min];
+  // Rounded corners are many times more work to draw, and only show up close.
+  const round: any = { 'line-join': ['step', ['zoom'], 'bevel', 3.5, 'round'], 'line-cap': ['step', ['zoom'], 'butt', 3.5, 'round'] };
+  const tile = (layer: string): any => ({ source: 'world', 'source-layer': layer });
+  const min = (area: number): any => ['>=', ['get', 'area'], area];
+  // Up close the state names take over from the big United States label.
+  const past = (area: number): any => ['all', min(area), ['!=', ['get', 'key'], 'us']];
+  const geojson = (data: FeatureCollection, more = {}): any => ({ type: 'geojson', data, ...more });
 
   return {
     version: 8,
     projection: { type: 'vertical-perspective' },
     sources: {
-      satellite: imagery('satellite'),
-      terrain: imagery('terrain'),
-      graticule: geojson(graticule()),
-      'other-land': geojson(collection(data.otherLand.filter((f) => f.geometry))),
-      countries: geojson(collection(shapes), { promoteId: 'key' }),
-      borders: geojson(borderLines([...data.countries, ...data.otherLand], (f) => data.keyOf(f) === 'ps')),
-      regions: geojson(EMPTY),
+      world: { type: 'vector', tiles: ['world://{z}/{x}/{y}'], maxzoom: TILE_ZOOM, promoteId: { land: 'key' } } as any,
       labels: geojson(collection(labels), { promoteId: 'key' }),
-      states: geojson(collection(states)),
-      cities: geojson(EMPTY),
+      states: geojson(collection(states.map(([name, , lon, lat, area]) => point(lon, lat, { name, area })))),
       pins: geojson(EMPTY),
+      found: geojson(EMPTY),
     },
     layers: [
       { id: 'ocean', type: 'background' },
-      { id: 'satellite', type: 'raster', source: 'satellite', layout: { visibility: 'none' } },
-      { id: 'terrain', type: 'raster', source: 'terrain', layout: { visibility: 'none' } },
-      { id: 'graticule', type: 'line', source: 'graticule', paint: { 'line-width': 0.6, 'line-opacity': ['interpolate', ['linear'], ['zoom'], 2, 0.28, 4, 0] } },
-      { id: 'other-land', type: 'fill', source: 'other-land' },
-      { id: 'countries', type: 'fill', source: 'countries' },
-      { id: 'regions', type: 'line', source: 'regions', minzoom: DETAIL_ZOOM, layout: round, paint: { 'line-width': 0.8, 'line-opacity': fadeIn(DETAIL_ZOOM, DETAIL_ZOOM + 0.7) } },
-      { id: 'coast', type: 'line', source: 'borders', filter: ['==', ['get', 'kind'], 'coast'], layout: round, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.5, 3, 0.9, 7, 1.4] } },
-      { id: 'borders', type: 'line', source: 'borders', filter: ['==', ['get', 'kind'], 'border'], layout: round, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.5, 3, 1, 7, 1.8] } },
-      // Traveled and wish countries get an edge in their own color, strongest over the realistic imagery.
-      { id: 'marked', type: 'line', source: 'countries', layout: round, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.8, 4, 1.8], 'line-opacity': status(0.95, 0.95, 0) } },
-      { id: 'selected', type: 'line', source: 'countries', filter: ['==', ['get', 'key'], ''], layout: round, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 0, 1.8, 4, 3] } },
+      // The coast and border lines already give smooth edges, so the fill skips drawing its own.
+      { id: 'land', type: 'fill', ...tile('land'), paint: { 'fill-antialias': false } },
+      { id: 'lakes', type: 'fill', ...tile('lakes') },
+      { id: 'coast', type: 'line', ...tile('borders'), filter: ['==', ['get', 'kind'], 'coast'], layout: round, paint: { 'line-width': byZoom(0, 0.4, 3, 0.8, 8, 1.4) } },
+      { id: 'regions', type: 'line', ...tile('regions'), minzoom: 3, filter: ['==', ['get', 'us'], 0], layout: round, paint: { 'line-width': byZoom(3, 0.5, 8, 1.1), 'line-opacity': byZoom(3.2, 0, 4.2, 1) } },
+      { id: 'us-states', type: 'line', ...tile('regions'), minzoom: 1.6, filter: ['==', ['get', 'us'], 1], layout: round, paint: { 'line-width': byZoom(2, 0.5, 8, 1.4), 'line-opacity': byZoom(1.6, 0, 2.3, 1) } },
+      { id: 'borders', type: 'line', ...tile('borders'), filter: ['==', ['get', 'kind'], 'border'], layout: round, paint: { 'line-width': byZoom(0, 0.5, 3, 1, 8, 2) } },
+      { id: 'selected', type: 'line', ...tile('land'), filter: ['==', ['get', 'key'], ''], layout: round, paint: { 'line-width': byZoom(0, 1.8, 4, 2.6) } },
       // Places too small to see from far away still get a dot, so a trip to Malta shows up.
-      { id: 'small-places', type: 'circle', source: 'labels', filter: ['<', ['get', 'area'], 0.15], maxzoom: 6, paint: { 'circle-radius': status(4, 4, 1.6), 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 5, 1, 6, 0], 'circle-pitch-alignment': 'map' } },
-      { id: 'city-dots', type: 'circle', source: 'cities', minzoom: DETAIL_ZOOM, paint: { 'circle-radius': 2.4, 'circle-opacity': fadeIn(DETAIL_ZOOM, DETAIL_ZOOM + 0.6) } },
-      { id: 'city-names', type: 'symbol', source: 'cities', minzoom: DETAIL_ZOOM + 0.3, layout: text(11, { 'text-variable-anchor': ['bottom', 'top', 'left', 'right'], 'text-radial-offset': 0.5, 'text-justify': 'auto', 'symbol-sort-key': ['get', 'order'] }), paint: { 'text-halo-width': 1.3 } },
-      { id: 'state-names', type: 'symbol', source: 'states', minzoom: 3.5, layout: text(11), paint: { 'text-halo-width': 1.3, 'text-opacity': 0.85 } },
+      { id: 'small-places', type: 'circle', source: 'labels', filter: ['all', ['<', ['get', 'area'], 0.15], ['get', 'listed']], maxzoom: 7, paint: { 'circle-radius': status(4, 4, 1.7), 'circle-opacity': byZoom(6, 1, 7, 0), 'circle-stroke-opacity': byZoom(6, 1, 7, 0) } },
+      { id: 'city-dots', type: 'circle', ...tile('cities'), minzoom: 3, filter: cityFilter(), paint: { 'circle-radius': byZoom(3, 1.6, 6, 2.4, 10, 3.2), 'circle-opacity': byZoom(3, 0, 3.4, 0.9) } },
+      { id: 'city-names', type: 'symbol', ...tile('cities'), minzoom: 3.3, filter: cityFilter(), layout: text(byZoom(3, 10.5, 8, 12.5), { 'text-variable-anchor': ['bottom', 'top', 'left', 'right'], 'text-radial-offset': 0.45, 'text-justify': 'auto', 'symbol-sort-key': ['get', 'n'] }), paint: { 'text-halo-width': 1.3 } },
+      { id: 'state-names', type: 'symbol', source: 'states', minzoom: 2.8, filter: stateFilter(), layout: text(byZoom(3, 9.5, 6, 12.5), { 'text-transform': 'uppercase', 'text-letter-spacing': 0.1, 'symbol-sort-key': ['-', 0, ['get', 'area']] }), paint: { 'text-halo-width': 1.4 } },
       {
         id: 'country-names', type: 'symbol', source: 'labels',
-        filter: ['step', ['zoom'], isArea(60), 1.2, isArea(22), 1.9, isArea(7), 2.7, isArea(1.5), 3.5, isArea(0.15), 4.5, true] as any,
+        filter: ['step', ['zoom'], min(60), 1.2, min(22), 1.9, min(7), 2.7, min(1.5), 3.4, past(0.15), 4.5, past(0)] as any,
         layout: text(
           ['interpolate', ['linear'], ['zoom'], 0.5, ['interpolate', ['linear'], ['get', 'area'], 20, 10, 800, 13.5], 4, ['interpolate', ['linear'], ['get', 'area'], 1, 12, 300, 18]],
           { 'text-font': FONT, 'text-padding': 5, 'symbol-sort-key': ['-', 0, ['get', 'area']] },
         ),
         paint: { 'text-halo-width': 1.5 },
       },
-      { id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 3.2, 4, 7], 'circle-color': '#FFC93C', 'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 1, 1.3, 4, 2], 'circle-stroke-color': '#FFFFFF' } },
+      { id: 'pins', type: 'circle', source: 'pins', paint: { 'circle-radius': byZoom(1, 3.2, 4, 6.5), 'circle-color': '#FFC93C', 'circle-stroke-width': byZoom(1, 1.3, 4, 2), 'circle-stroke-color': '#FFFFFF' } },
+      { id: 'found-dot', type: 'circle', source: 'found', paint: { 'circle-radius': 6, 'circle-stroke-width': 3 } },
+      { id: 'found-name', type: 'symbol', source: 'found', layout: text(15, { 'text-font': FONT, 'text-anchor': 'bottom', 'text-offset': [0, -0.8], 'text-allow-overlap': true }), paint: { 'text-halo-width': 2 } },
     ],
   } as maplibre.StyleSpecification;
 }
@@ -166,29 +163,24 @@ const globeMath = {
 
 export function createWorldMap(
   host: HTMLElement,
-  data: WorldData,
+  nameOf: (key: string) => string,
   initial: MapState,
   events: { onPick(key: string, name: string): void; onPin(id: string): void },
-  assets: string,
+  base: string,
   workerUrl: string,
 ): WorldMap {
   let state = initial;
-  let palette: MapPalette = paletteFor(state.theme, state.look);
-  const layer = (z: number) => {
+  tileBase = base;
+  const layer = (z: number, touch = false) => {
     const el = document.createElement('div');
-    el.style.cssText = `position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:${z}`;
+    el.style.cssText = `position:absolute;inset:0;overflow:hidden;z-index:${z};pointer-events:${touch ? 'auto' : 'none'}`;
     host.append(el);
     return el;
   };
-  const sky = layer(0);
+  const sky = layer(0), canvasHost = layer(1, true);
   const halo = document.createElement('div');
-  const canvasHost = layer(1);
-  canvasHost.style.pointerEvents = 'auto';
-  const shadeHost = layer(2);
-  const shade = document.createElement('div');
-  for (const el of [halo, shade]) el.style.cssText = 'position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)';
+  halo.style.cssText = 'position:absolute;left:50%;top:50%;border-radius:50%;transform:translate(-50%,-50%)';
   sky.append(halo);
-  shadeHost.append(shade);
 
   if (maplibre.getWorkerUrl() !== workerUrl) maplibre.setWorkerUrl(workerUrl);
   const size = () => ({ w: host.clientWidth || 360, h: host.clientHeight || 480 });
@@ -197,10 +189,11 @@ export function createWorldMap(
   const home = () => HOME[state.view];
   // The flat map opens a little closer than its limit, which leaves most of Antarctica off screen.
   const homeZoom = () => (state.view === '3d' ? globeZoom() : flatZoom() + 0.25);
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const map = new maplibre.Map({
     container: canvasHost,
-    style: buildStyle(data, assets),
+    style: buildStyle(nameOf),
     center: [home().lon, home().lat],
     zoom: homeZoom(),
     minZoom: -2,
@@ -210,8 +203,7 @@ export function createWorldMap(
     dragRotate: false,
     touchPitch: false,
     pitchWithRotate: false,
-    renderWorldCopies: true,
-    fadeDuration: 200,
+    fadeDuration: 150,
     pixelRatio: Math.min(2, window.devicePixelRatio || 1),
   });
   map.touchZoomRotate.disableRotation();
@@ -225,108 +217,72 @@ export function createWorldMap(
   const touched = () => { lastTouch = performance.now(); };
 
   const applyFlat = () => {
-    const type: any = flat <= 0 ? 'vertical-perspective' : flat >= 1 ? 'mercator' : ['vertical-perspective', 'mercator', flat];
-    map.setProjection({ type });
-    placeGlobe();
+    map.setProjection({ type: (flat <= 0 ? 'vertical-perspective' : flat >= 1 ? 'mercator' : ['vertical-perspective', 'mercator', flat]) as any });
+    placeHalo();
   };
   const applyLimits = () => map.setMinZoom(state.view === '3d' ? globeZoom() - 0.35 : flatZoom() - 0.02);
 
-  /** Keeps the glow and the soft edge shadow lined up with the globe. */
-  function placeGlobe() {
+  /** Keeps the soft light lined up with the edge of the globe. */
+  function placeHalo() {
     const { w, h } = size();
     const r = globeMath.radius(map.getZoom(), map.getCenter().lat, h);
-    const far = Math.max(0, Math.min(1, 1.9 - r / (Math.min(w, h) * 0.5))) * (1 - flat);
-    halo.style.width = halo.style.height = `${r * 2.5}px`;
-    shade.style.width = shade.style.height = `${r * 2 + 1}px`;
+    const seen = flat < 1 && r < Math.hypot(w, h) / 2;
+    halo.style.display = seen ? '' : 'none';
+    if (!seen) return;
+    halo.style.width = halo.style.height = `${r * 2.3}px`;
     halo.style.opacity = String(1 - flat);
-    shade.style.opacity = String(far);
   }
 
   function paint() {
     const { theme } = state;
-    palette = paletteFor(theme, state.look);
-    const p = palette;
-    const real = p.imagery;
+    const c = linesFor(theme);
     const set = (id: string, name: any, value: any) => map.setPaintProperty(id, name, value);
-    sky.style.background = theme.dark ? `${STARS},radial-gradient(circle at 50% 50%,${p.ocean}66,${theme.bg} 75%)` : `radial-gradient(circle at 50% 50%,#fff,${theme.bg} 75%)`;
-    sky.style.backgroundSize = theme.dark ? '200px 200px,200px 200px,200px 200px,200px 200px,200px 200px,200px 200px,100% 100%' : '';
-    halo.style.background = `radial-gradient(circle closest-side,${p.glow}${theme.dark ? '9c' : '80'} 79%,${p.glow}2e 86%,transparent 100%)`;
-    shade.style.background = theme.dark
-      ? `radial-gradient(circle at 42% 38%,rgba(255,255,255,0.07),transparent 45%),radial-gradient(circle closest-side,transparent 62%,${theme.bg}99 100%)`
-      : 'radial-gradient(circle at 42% 38%,rgba(255,255,255,0.22),transparent 45%),radial-gradient(circle closest-side,transparent 66%,rgba(20,50,70,0.2) 100%)';
-
-    set('ocean', 'background-color', p.ocean);
-    for (const id of ['satellite', 'terrain']) {
-      const on = real?.set === id;
-      map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-      if (!on) continue;
-      set(id, 'raster-opacity', real.opacity);
-      set(id, 'raster-saturation', real.saturation);
-      set(id, 'raster-hue-rotate', real.hue);
-      set(id, 'raster-brightness-min', real.min);
-      set(id, 'raster-brightness-max', real.max);
-      set(id, 'raster-contrast', real.contrast);
-    }
-    set('graticule', 'line-color', p.coast);
-    set('other-land', 'fill-color', p.land);
-    set('other-land', 'fill-opacity', real ? 0 : 1);
-    set('countries', 'fill-color', status(theme.visited, theme.wish, p.land));
-    set('countries', 'fill-opacity', real ? status(p.tint, p.tint, 0) : 1);
-    set('coast', 'line-color', p.coast);
-    set('borders', 'line-color', p.border);
-    set('regions', 'line-color', p.region);
-    set('marked', 'line-color', status(theme.visited, theme.wish, p.border));
-    set('marked', 'line-width', ['interpolate', ['linear'], ['zoom'], 0, real ? 0.9 : 0, 4, real ? 1.8 : 0]);
+    sky.style.background = theme.bg;
+    halo.style.background = `radial-gradient(circle closest-side,${theme.accent}${theme.dark ? '8c' : '66'} 86%,${theme.accent}22 92%,transparent 100%)`;
+    set('ocean', 'background-color', theme.ocean);
+    // Full color from afar, a soft tint up close, where state and city names need to stay easy to read.
+    const soft = (c: string) => mix(c, theme.land, 0.42);
+    set('land', 'fill-color', byZoom(3.2, status(theme.visited, theme.wish, theme.land), 5, status(soft(theme.visited), soft(theme.wish), theme.land)));
+    set('lakes', 'fill-color', theme.ocean);
+    set('coast', 'line-color', c.coast);
+    set('borders', 'line-color', c.border);
+    set('regions', 'line-color', c.region);
+    set('us-states', 'line-color', c.region);
     set('selected', 'line-color', theme.ink);
-    set('small-places', 'circle-color', status(theme.visited, theme.wish, p.coast));
-    set('small-places', 'circle-stroke-color', p.halo);
+    set('small-places', 'circle-color', status(theme.visited, theme.wish, c.border));
+    set('small-places', 'circle-stroke-color', theme.ocean);
     set('small-places', 'circle-stroke-width', status(1.2, 1.2, 0));
-    set('city-dots', 'circle-color', p.label);
-    for (const id of ['country-names', 'state-names', 'city-names']) {
-      set(id, 'text-color', p.label);
-      set(id, 'text-halo-color', p.halo);
+    set('city-dots', 'circle-color', theme.ink);
+    set('found-dot', 'circle-color', theme.accent);
+    set('found-dot', 'circle-stroke-color', '#FFFFFF');
+    for (const id of ['state-names', 'city-names', 'found-name']) {
+      set(id, 'text-color', theme.ink);
+      set(id, 'text-halo-color', theme.ocean);
     }
-    markLabels();
-  }
-
-  /** On a filled country the name must contrast with the traveled or wish color, not with plain land. */
-  function markLabels() {
-    const { theme } = state;
-    const onColor = theme.dark ? '#08121F' : '#FFFFFF';
-    const halo = (c: string) => (theme.dark ? `${c}CC` : `${c}E6`);
-    map.setPaintProperty('country-names', 'text-color', status(onColor, onColor, palette.label));
-    map.setPaintProperty('country-names', 'text-halo-color', status(halo(theme.visited), halo(theme.wish), palette.halo));
+    // On a filled country the name must stand out from the traveled or wish color, not from plain land.
+    set('country-names', 'text-color', ['step', ['zoom'], status(c.onColor, c.onColor, theme.ink), 3.9, theme.ink]);
+    set('country-names', 'text-halo-color', ['step', ['zoom'], status(theme.visited, theme.wish, theme.ocean), 3.9, theme.ocean]);
   }
 
   const shown = new Map<string, Status>();
   function paintStatus() {
-    for (const f of data.countries) {
-      const id = data.keyOf(f);
-      if (!id) continue;
-      const next = state.statusOf(id);
-      if (shown.get(id) === next) continue;
+    for (const id of Object.keys(places)) {
+      const next = id[0] === '~' ? '' : state.statusOf(id);
+      if ((shown.get(id) ?? '') === next) continue;
       shown.set(id, next);
-      for (const source of ['countries', 'labels']) map.setFeatureState({ source, id }, { status: next });
+      map.setFeatureState({ source: 'world', sourceLayer: 'land', id }, { status: next });
+      map.setFeatureState({ source: 'labels', id }, { status: next });
     }
   }
-  const source = (id: string) => map.getSource(id) as maplibre.GeoJSONSource | undefined;
-  const paintPins = () => source('pins')?.setData(collection(state.pins.map((p) => point(p.lon, p.lat, { id: p.id }))));
+  const fill = (id: string, features: Feature[]) => (map.getSource(id) as maplibre.GeoJSONSource).setData(collection(features));
+  const paintPins = () => fill('pins', state.pins.map((p) => point(p.lon, p.lat, { id: p.id })));
   const paintSelected = () => map.setFilter('selected', ['==', ['get', 'key'], state.selected ?? '']);
-
-  /** Loads states and cities for the country in the middle of the screen once it is close enough. */
-  let detail = '';
-  function loadDetail() {
-    const { lng, lat } = map.getCenter();
-    const key = map.getZoom() >= DETAIL_ZOOM - 0.2 ? (data.countryAt(((((lng + 180) % 360) + 360) % 360) - 180, lat) || detail) : '';
-    if (key === detail) return;
-    detail = key;
-    source('cities')?.setData(collection(key ? data.citiesOf(key).map((c, order) => point(c.lon, c.lat, { name: c.name, order })) : []));
-    if (!key) return void source('regions')?.setData(EMPTY);
-    const rings = key === 'us'
-      ? Promise.resolve(data.usStates.features.flatMap((f) => ringsOf(f.geometry)))
-      : data.regionsOf(key);
-    rings.then((r) => { if (!gone && detail === key) source('regions')?.setData(r ? lines(r) : EMPTY); }).catch(() => {});
-  }
+  const paintFound = () => {
+    const f = state.found;
+    fill('found', f ? [point(f.lon, f.lat, { name: f.name })] : []);
+    map.setFilter('city-names', cityFilter(f?.name));
+    map.setFilter('state-names', stateFilter(f?.name));
+  };
 
   function setView(view: View) {
     const from = flat, to = view === '2d' ? 1 : 0;
@@ -336,11 +292,10 @@ export function createWorldMap(
     map.setMinZoom(-2);
     map.stop();
     cancelAnimationFrame(unroll);
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const start = performance.now();
     const step = () => {
       if (gone) return;
-      const k = still ? 1 : Math.min(1, (performance.now() - start) / UNROLL_MS);
+      const k = calm ? 1 : Math.min(1, (performance.now() - start) / UNROLL_MS);
       const e = k * k * (3 - 2 * k);
       flat = from + (to - from) * e;
       map.jumpTo({ center: [c0.lng, c0.lat + ((wasHome ? home().lat : c0.lat) - c0.lat) * e], zoom: z0 + (z1 - z0) * e });
@@ -355,30 +310,38 @@ export function createWorldMap(
   map.on('load', () => {
     if (gone) return;
     ready = true;
+    applyFlat();
+    applyLimits();
+    touched();
+    lastTouch -= SPIN_DELAY - 1200;
+  });
+  // Colors go on as soon as the style exists, so the globe never flashes in the wrong color.
+  map.once('style.load', () => {
+    if (gone) return;
     paint();
     paintStatus();
     paintPins();
     paintSelected();
-    applyFlat();
-    applyLimits();
-    loadDetail();
+    paintFound();
+    placeHalo();
   });
   for (const e of ['dragstart', 'zoomstart'] as const) map.on(e, (ev: any) => { if (ev.originalEvent) touched(); });
-  map.on('move', placeGlobe);
-  map.on('moveend', () => { if (ready) loadDetail(); });
+  map.on('move', placeHalo);
   map.on('click', (e) => {
     if (!ready) return;
     touched();
     const near = (r: number): any => [[e.point.x - r, e.point.y - r], [e.point.x + r, e.point.y + r]];
-    const pin = map.queryRenderedFeatures(near(12), { layers: ['pins'] })[0];
+    const distance = (f: any) => { const p = map.project(f.geometry.coordinates); return Math.hypot(p.x - e.point.x, p.y - e.point.y); };
+    const closest = (id: string, r: number) => map.queryRenderedFeatures(near(r), { layers: [id] }).sort((a, b) => distance(a) - distance(b))[0];
+    const pin = closest('pins', 12);
     if (pin) return events.onPin(String(pin.properties.id));
-    const small = map.queryRenderedFeatures(near(9), { layers: ['small-places'] })[0];
-    const hit = small ?? map.queryRenderedFeatures(e.point, { layers: ['countries'] })[0]
-      ?? map.queryRenderedFeatures(near(10), { layers: ['countries'] }).sort((a, b) => a.properties.area - b.properties.area)[0];
-    const key = hit?.properties.key;
-    if (key) events.onPick(String(key), data.nameOf(String(key)));
+    const listed = (fs: maplibre.MapGeoJSONFeature[]) => fs.map((f) => String(f.properties.key)).filter((k) => k[0] !== '~').sort((a, b) => places[a][3] - places[b][3])[0];
+    const key = closest('small-places', 9)?.properties.key
+      ?? listed(map.queryRenderedFeatures(e.point, { layers: ['land'] }))
+      ?? listed(map.queryRenderedFeatures(near(10), { layers: ['land'] }));
+    if (key) events.onPick(String(key), nameOf(String(key)));
   });
-  for (const id of ['countries', 'pins']) {
+  for (const id of ['land', 'pins']) {
     map.on('mouseenter', id, () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
   }
@@ -387,7 +350,7 @@ export function createWorldMap(
     map.resize();
     if (!ready) return;
     applyLimits();
-    placeGlobe();
+    placeHalo();
   });
   resizer.observe(host);
 
@@ -404,25 +367,34 @@ export function createWorldMap(
     const c = map.getCenter();
     map.jumpTo({ center: [c.lng + speed * dt, c.lat] });
   };
-  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) spin = requestAnimationFrame(spinStep);
+  if (!calm) spin = requestAnimationFrame(spinStep);
+
+  const fly = (lon: number, lat: number, zoom: number) => { touched(); map.flyTo({ center: [lon, lat], zoom, essential: true }); };
+  const zoomFor = ([west, south, east, north]: Box) => {
+    const { w, h } = size();
+    const mid = Math.cos((((south + north) / 2) * Math.PI) / 180);
+    const fit = Math.log2(Math.min(w / Math.max(east - west, 0.05), (h * mid) / Math.max(north - south, 0.05)) * (360 / 512)) - 0.35;
+    return Math.max(homeZoom(), Math.min(8, fit));
+  };
 
   return {
     update(next) {
       const old = state;
       state = { ...state, ...next };
-      if (!ready) { if (state.view !== old.view) flat = state.view === '2d' ? 1 : 0; return; }
-      if (state.theme !== old.theme || state.look !== old.look) paint();
+      if (!map.getLayer('land')) { flat = state.view === '2d' ? 1 : 0; return; }
+      if (state.theme !== old.theme) paint();
       if (state.statusOf !== old.statusOf) paintStatus();
       if (state.pins !== old.pins) paintPins();
       if (state.selected !== old.selected) paintSelected();
+      if (state.found !== old.found) paintFound();
       if (state.view !== old.view) setView(state.view);
     },
-    flyTo(key) {
-      touched();
-      const c = data.centerOf(key);
-      const zoom = Math.max(homeZoom(), 2, Math.min(5.5, Math.log2(300 / Math.sqrt(Math.max(c.area, 0.2)) / 3.4)));
-      map.flyTo({ center: [c.lon, c.lat], zoom, essential: true });
+    flyToCountry(key) {
+      const p = places[key];
+      if (p) fly((p[4][0] + p[4][2]) / 2, (p[4][1] + p[4][3]) / 2, zoomFor(p[4]));
     },
+    flyToBox: (lon, lat, box) => fly(lon, lat, zoomFor(box)),
+    flyToPoint: (lon, lat) => fly(lon, lat, 7),
     zoomBy(factor) {
       touched();
       map.easeTo({ zoom: map.getZoom() + Math.log2(factor) });

@@ -3,8 +3,10 @@
  * The rest of the app is still the built version, so what this screen needs from it arrives through `deps`.
  */
 import type * as ReactTypes from 'react';
-import type { AppTheme, Look } from './palettes';
-import type { Status, View, WorldData, WorldMap } from './worldmap';
+import type { AppTheme } from './palettes';
+import { findCities, plain, type City } from './search';
+import type { MapState, Status, View, WorldMap } from './worldmap';
+import world from './states.json';
 
 interface Landmark { id: string; name: string; place: string; country: string; wonder?: boolean }
 interface Country { code: string; name: string; continent: string }
@@ -16,7 +18,7 @@ export interface MapScreenDeps {
   useStore(): AppState;
   themeOf(id: string): AppTheme;
   countries: Country[];
-  data: WorldData;
+  nameOf(code: string): string;
   landmarkById(id: string): Landmark | undefined;
   landmarkSpots: Record<string, [number, number]>;
   tripsOf(state: AppState, code: string): unknown[];
@@ -33,21 +35,24 @@ export interface MapScreenDeps {
   MarkButton: Component;
 }
 
-const LOOK_KEY = 'wayfarer.map-look';
 const GOLD = '#FFC93C';
-const savedLook = (): Look => {
-  try { return localStorage.getItem(LOOK_KEY) === 'realistic' ? 'realistic' : 'clean'; } catch { return 'clean'; }
-};
+const BASE = new URL('../map-data/', import.meta.url).href;
+type State = [name: string, code: string, lon: number, lat: number, area: number, box: [number, number, number, number]];
+const WORKER = new URL('./__WORKER__', import.meta.url).href;
+// Starts downloading right away, side by side, instead of waiting for the screen to be drawn first.
+const engine = () => import('./worldmap');
+engine().catch(() => {});
+fetch(WORKER).catch(() => {});
+const states = world as unknown as State[];
 
 export function makeMapScreen(deps: MapScreenDeps) {
-  const { React, data, TripSheet, DailyChallenge, LegendChip, MarkButton, sound } = deps;
+  const { React, nameOf, TripSheet, DailyChallenge, LegendChip, MarkButton, sound } = deps;
   const { useCallback, useEffect, useMemo, useRef, useState } = React;
 
   return function MapScreen() {
     const state = deps.useStore();
     const t = deps.themeOf(state.theme);
     const [view, setView] = useState<View>('3d');
-    const [look, setLook] = useState<Look>(savedLook);
     const [picked, setPicked] = useState<{ code: string; name: string } | null>(null);
     const [tripFor, setTripFor] = useState<string | null>(null);
     const [pinId, setPinId] = useState<string | null>(null);
@@ -57,6 +62,8 @@ export function makeMapScreen(deps: MapScreenDeps) {
     const [showWish, setShowWish] = useState(true);
     const [showLandmarks, setShowLandmarks] = useState(true);
     const [query, setQuery] = useState('');
+    const [cities, setCities] = useState<City[]>([]);
+    const [found, setFound] = useState<MapState['found']>(null);
     const [failed, setFailed] = useState(false);
     const host = useRef<HTMLDivElement>(null);
     const map = useRef<WorldMap | null>(null);
@@ -72,22 +79,22 @@ export function makeMapScreen(deps: MapScreenDeps) {
       return spot ? [{ id, lat: spot[0], lon: spot[1] }] : [];
     }), [state.landmarks, showLandmarks]);
 
-    const now = { theme: t, look, view, statusOf, pins, selected: picked?.code ?? null, paused: !!picked || !!tripFor || dailyOpen };
+    const now = { theme: t, view, statusOf, pins, found, selected: picked?.code ?? null, paused: !!picked || !!tripFor || dailyOpen };
     const latest = useRef(now);
     latest.current = now;
 
     useEffect(() => {
       let closed = false;
-      import('./worldmap').then(({ createWorldMap }) => {
+      engine().then(({ createWorldMap }) => {
         if (closed || !host.current) return;
-        map.current = createWorldMap(host.current, data, latest.current, {
-          onPick: (code, name) => { sound('tap'); setPinId(null); setPicked({ code, name }); },
+        map.current = createWorldMap(host.current, nameOf, latest.current, {
+          onPick: (code, name) => { sound('tap'); setPinId(null); setFound(null); setPicked({ code, name }); },
           onPin: (id) => { sound('tap'); setPicked(null); setPinId(id); },
-        }, new URL('../', import.meta.url).href, new URL('./__WORKER__', import.meta.url).href);
+        }, BASE, WORKER);
       }).catch((error) => { console.error('The map could not start', error); if (!closed) setFailed(true); });
       return () => { closed = true; map.current?.destroy(); map.current = null; };
     }, []);
-    useEffect(() => { map.current?.update(latest.current); }, [t, look, view, statusOf, pins, now.selected, now.paused]);
+    useEffect(() => { map.current?.update(latest.current); }, [t, view, statusOf, pins, found, now.selected, now.paused]);
 
     useEffect(() => { if (deps.daily.closeExpired()) refresh((n) => n + 1); }, []);
     useEffect(() => {
@@ -103,6 +110,12 @@ export function makeMapScreen(deps: MapScreenDeps) {
       return () => window.removeEventListener('wayfarer-find', focus);
     }, []);
 
+    useEffect(() => {
+      let old = false;
+      findCities(query, BASE, 7).then((hits) => { if (!old) setCities(hits); }).catch(() => { if (!old) setCities([]); });
+      return () => { old = true; };
+    }, [query]);
+
     const q = query.trim().toLowerCase();
     const results = q
       ? deps.countries
@@ -111,22 +124,29 @@ export function makeMapScreen(deps: MapScreenDeps) {
             const as = a.name.toLowerCase().startsWith(q), bs = b.name.toLowerCase().startsWith(q);
             return as === bs ? a.name.length - b.name.length : Number(bs) - Number(as);
           })
-          .slice(0, 5)
+          .slice(0, 4)
       : [];
-    const open = (code: string, name: string) => { setQuery(''); setPinId(null); setPicked({ code, name }); map.current?.flyTo(code); };
+    const stateHits = q ? states.filter((s) => plain(s[0]).startsWith(plain(q)) || s[1].toLowerCase() === q).slice(0, 3) : [];
+    const cityHits = q ? cities.slice(0, Math.max(3, 7 - results.length - stateHits.length)) : [];
+    const nothing = q && !results.length && !stateHits.length && !cityHits.length;
+    const show = (code: string, spot: MapState['found']) => { setQuery(''); setPinId(null); setFound(spot); setPicked({ code, name: nameOf(code) }); };
+    const openCountry = (code: string) => { show(code, null); map.current?.flyToCountry(code); };
+    const openState = ([name, , lon, lat, , box]: State) => { show('us', { name, lon, lat }); map.current?.flyToBox(lon, lat, box); };
+    const openCity = (c: City) => { show(c.key, { name: c.name, lon: c.lon, lat: c.lat }); map.current?.flyToPoint(c.lon, c.lat); };
+    const choices = [
+      ...results.map((c) => {
+        const visited = state.visited.includes(c.code), wish = state.wish.includes(c.code);
+        return { id: c.code, name: c.name, note: visited ? 'Traveled' : wish ? 'Wants to go' : c.continent, color: visited ? t.visited : wish ? t.wish : t.muted, go: () => openCountry(c.code) };
+      }),
+      ...stateHits.map((s) => ({ id: `state-${s[1]}`, name: s[0], note: 'US state', color: t.muted, go: () => openState(s) })),
+      ...cityHits.map((c) => ({ id: `${c.name}${c.lon}${c.lat}`, name: c.name, note: `${c.state ? `${c.state}, ` : ''}${nameOf(c.key)}`, color: t.muted, go: () => openCity(c) })),
+    ];
     const mark = (as: 'visited' | 'wish' | 'none') => {
       if (!picked) return;
       deps.markCountry(picked.code, as);
       sound(as === 'none' ? 'tap' : 'success');
       setPicked(null);
     };
-    const toggleLook = () => {
-      const next: Look = look === 'clean' ? 'realistic' : 'clean';
-      sound('tap');
-      setLook(next);
-      try { localStorage.setItem(LOOK_KEY, next); } catch { /* private browsing: the choice lasts until reload */ }
-    };
-
     const daily = deps.daily.read();
     const pin = pinId ? deps.landmarkById(pinId) : undefined;
     const trips = picked ? deps.tripsOf(state, picked.code) : [];
@@ -161,28 +181,25 @@ export function makeMapScreen(deps: MapScreenDeps) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={t.muted} strokeWidth="2" strokeLinecap="round" aria-hidden="true">
               <circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" />
             </svg>
-            <span style={hidden}>Search countries</span>
+            <span style={hidden}>Search countries, states and cities</span>
             <input ref={search} value={query} onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter' && results[0]) { e.currentTarget.blur(); open(results[0].code, results[0].name); } }}
-              placeholder="Find a country" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+              onKeyDown={(e) => { if (e.key === 'Enter' && choices[0]) { e.currentTarget.blur(); choices[0].go(); } }}
+              placeholder="Find a country, state or city" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
               enterKeyHint="search" name="wf-country-search" inputMode="search"
               style={{ flex: 1, minWidth: 0, border: 0, outline: 'none', background: 'transparent', color: t.ink, fontSize: 16 }} />
             {query && <button onClick={() => setQuery('')} aria-label="Clear search" style={{ border: 0, background: 'none', color: t.muted, cursor: 'pointer', padding: 0, fontSize: 16 }}>×</button>}
           </label>
-          {results.length > 0 && (
-            <div style={{ position: 'absolute', left: 16, right: 16, top: 42, zIndex: 20, background: t.surface, border: `1px solid ${t.line}`, borderRadius: 12, overflow: 'hidden', boxShadow: '0 12px 28px rgba(0,0,0,.4)' }}>
-              {results.map((c) => {
-                const visited = state.visited.includes(c.code), wish = state.wish.includes(c.code);
-                return (
-                  <button key={c.code} onClick={() => open(c.code, c.name)} style={{ display: 'flex', justifyContent: 'space-between', width: '100%', padding: '10px 12px', border: 0, borderTop: `1px solid ${t.line}`, background: 'transparent', color: t.ink, fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
-                    <span>{c.name}</span>
-                    <span style={{ fontSize: 12, color: visited ? t.visited : wish ? t.wish : t.muted }}>{visited ? 'Traveled' : wish ? 'Wants to go' : c.continent}</span>
-                  </button>
-                );
-              })}
+          {choices.length > 0 && (
+            <div style={{ position: 'absolute', left: 16, right: 16, top: 42, zIndex: 20, background: t.surface, border: `1px solid ${t.line}`, borderRadius: 12, maxHeight: 300, overflowY: 'auto', boxShadow: '0 12px 28px rgba(0,0,0,.4)' }}>
+              {choices.map((c) => (
+                <button key={c.id} onClick={c.go} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, width: '100%', padding: '10px 12px', border: 0, borderTop: `1px solid ${t.line}`, background: 'transparent', color: t.ink, fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
+                  <span>{c.name}</span>
+                  <span style={{ fontSize: 12, color: c.color, textAlign: 'right' }}>{c.note}</span>
+                </button>
+              ))}
             </div>
           )}
-          {q && results.length === 0 && <div style={{ fontSize: 12, color: t.muted, padding: '6px 2px 0' }}>No country matches "{query}"</div>}
+          {nothing && <div style={{ fontSize: 12, color: t.muted, padding: '6px 2px 0' }}>No place matches "{query}"</div>}
         </div>
 
         <button disabled={daily.done} onClick={() => { if (!daily.done) { sound('tap'); setDailyOpen(true); } }} style={{
@@ -222,12 +239,6 @@ export function makeMapScreen(deps: MapScreenDeps) {
                 <circle cx="12" cy="12" r="8" /><path d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16" />
               </svg>
             </button>
-            <button onClick={toggleLook} aria-pressed={look === 'realistic'} aria-label="Realistic map" title={look === 'clean' ? 'Realistic map' : 'Clean map'}
-              style={{ ...button, ...(look === 'realistic' ? { background: t.accent, color: t.accentInk, borderColor: t.accent } : {}) }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-                <path d="M3 18l6-9 4 5.5 2.5-3.5L21 18z" /><circle cx="17" cy="6.5" r="1.8" />
-              </svg>
-            </button>
           </div>
         </div>
 
@@ -240,7 +251,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
             </span>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 700, color: t.ink }}>{pin.name}</div>
-              <div style={{ fontSize: 12, color: t.muted }}>{pin.place}, {data.nameOf(pin.country)}{pin.wonder ? ' · New 7 Wonder' : ''}</div>
+              <div style={{ fontSize: 12, color: t.muted }}>{pin.place}, {nameOf(pin.country)}{pin.wonder ? ' · New 7 Wonder' : ''}</div>
             </div>
             <button onClick={() => setPinId(null)} aria-label="Close" style={{ border: 0, background: 'none', color: t.muted, cursor: 'pointer', fontSize: 20, padding: 4 }}>×</button>
           </div>
@@ -250,7 +261,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
           <div style={{ ...card, border: `1px solid ${t.line}` }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 10 }}>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 700, color: t.ink }}>{picked.name || data.nameOf(picked.code)}</div>
+                <div style={{ fontWeight: 700, color: t.ink }}>{picked.name || nameOf(picked.code)}</div>
                 {trips.length > 0 && <div style={{ fontSize: 12, color: t.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{deps.tripSummary(trips)}</div>}
               </div>
               <button onClick={() => { setTripFor(picked.code); setPicked(null); }} style={{ flexShrink: 0, border: 0, background: 'none', color: t.visited, fontSize: 13, fontWeight: 700, cursor: 'pointer', padding: 0 }}>

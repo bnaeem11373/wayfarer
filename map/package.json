@@ -13,7 +13,9 @@
     "@types/react": "^18.3.33",
     "acorn": "^8.19.2",
     "esbuild": "^0.25.0",
+    "geojson-vt": "^5.0.4",
     "magic-string": "^1.5.4",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vt-pbf": "^3.1.3"
   }
 }

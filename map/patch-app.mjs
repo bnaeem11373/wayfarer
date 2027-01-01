@@ -12,7 +12,7 @@ const DEPS = `{
   daily: { closeExpired: rn, read: an, modeNames: Ht },
   takeFindRequest: () => { const wanted = ln; ln = !1; return wanted; },
   sound: P, headingFont: f, TripSheet: w, DailyChallenge: cn, LegendChip: pn, MarkButton: mn,
-  data: { countries: N(), otherLand: ie(), keyOf: de, nameOf: g, centerOf: re, countryAt: ce, citiesOf: Pe, regionsOf: _t, usStates: it }
+  nameOf: g
 }`;
 
 export async function patchApp(code, screenFile) {
@@ -32,6 +32,9 @@ export async function patchApp(code, screenFile) {
   must(library && text(library).includes('MapLibre'), 'map library');
   must((code.match(/\bbt\.default\b/g) ?? []).length === (text(globe).match(/\bbt\.default\b/g) ?? []).length, 'library used elsewhere');
 
+  const credit = 'Map data: Highcharts Maps (Natural Earth). ';
+  must(code.split(credit).length === 2, 'map credit');
+  s.appendLeft(code.indexOf(credit) + credit.length, 'Cities: GeoNames (CC BY 4.0). ');
   s.overwrite(screen.start, screen.end, `var fn = __makeMapScreen(${DEPS});`);
   s.remove(globe.start, globe.end);
   // Emptying these lets the unused-code pass below drop the old library and its helpers.

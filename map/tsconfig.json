@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler", "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "jsx": "react", "strict": true, "noEmit": true, "skipLibCheck": true, "allowUmdGlobalAccess": true, "types": ["geojson"]
+    "jsx": "react", "resolveJsonModule": true, "strict": true, "noEmit": true, "skipLibCheck": true, "allowUmdGlobalAccess": true, "types": ["geojson"]
   },
   "include": ["src"]
 }

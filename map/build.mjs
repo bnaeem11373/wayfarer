@@ -13,7 +13,7 @@ const here = import.meta.dirname;
 const site = path.join(here, '..');
 const at = process.argv.indexOf('--out');
 const out = at > 0 ? path.resolve(process.argv[at + 1]) : site;
-const SITE_FILES = /^(assets|map-tiles|[^/]+\.(html|js|txt|svg|png|jpg)|\.nojekyll)$/;
+const SITE_FILES = /^(assets|map-data|[^/]+\.(html|js|txt|svg|png|jpg)|\.nojekyll)$/;
 if (out !== site) {
   fs.rmSync(path.join(out, 'assets'), { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
