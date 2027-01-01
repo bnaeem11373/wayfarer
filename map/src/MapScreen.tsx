@@ -123,7 +123,8 @@ export function makeMapScreen(deps: MapScreenDeps) {
       spotsOf(allTrips, deps.knownCities, BASE).then((list) => { if (!old) setSpots(list); });
       return () => { old = true; };
     }, [allTrips]);
-    const cityPins = useMemo(() => (showCities && !theirs ? spots : []), [spots, showCities, theirs]);
+    // A city of a trip to come has the color of Wants to go, so it goes away with that button too.
+    const cityPins = useMemo(() => (showCities && !theirs ? spots.filter((s) => showWish || !s.planned) : []), [spots, showCities, showWish, theirs]);
     const myStates = theirs ? NONE : state.states ?? NONE;
     useEffect(() => {
       if (!message) return;
@@ -256,7 +257,12 @@ export function makeMapScreen(deps: MapScreenDeps) {
     const daily = deps.daily.read();
     const pin = pinId ? deps.landmarkById(pinId) : undefined;
     const trips = picked ? deps.tripsOf(state, picked.code) : [];
-    const cityTrip = picked?.city ? trips.findIndex((trip) => hasCity(trip, picked.city!.name)) : -1;
+    // The trip that gives the city its color on the map: one you have made, or else the next one to come.
+    const cityTrip = (() => {
+      const list = picked?.city ? trips.map((trip, i) => ({ trip, i })).filter(({ trip }) => hasCity(trip, picked.city!.name)) : [];
+      return (list.find(({ trip }) => !isPlanned(trip)) ?? list.sort((a, b) => a.trip.month.localeCompare(b.trip.month))[0])?.i ?? -1;
+    })();
+    const upcoming = cityTrip >= 0 && isPlanned(trips[cityTrip]) ? trips[cityTrip] : null;
     const button: ReactTypes.CSSProperties = {
       width: 36, height: 36, borderRadius: 10, border: `1px solid ${t.line}`, background: t.surface, color: t.ink,
       cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0, fontSize: 20, fontWeight: 700, lineHeight: 1,
@@ -281,7 +287,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
         {!route && <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 16px 8px' }}>
           <div style={{ fontSize: 13, color: t.muted }}>
             <span style={{ color: t.ink, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>{theirs ? shared : state.visited.length}</span>
-            {theirs ? `${shared === 1 ? ' country' : ' countries'} in common with ${friendName}` : ` countries · ${Math.round((state.visited.length / 195) * 100)}% of the world`}
+            {theirs ? `${shared === 1 ? ' country' : ' countries'} in common with ${friendName}` : `${state.visited.length === 1 ? ' country' : ' countries'} · ${Math.round((state.visited.length / 195) * 100)}% of the world`}
           </div>
           <div role="tablist" style={{ display: 'flex', border: `1px solid ${t.line}`, borderRadius: 999, overflow: 'hidden' }}>
             {(['2d', '3d'] as const).map((v) => (
@@ -427,6 +433,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
               </div>
               <div style={{ fontSize: 12, color: t.muted, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {picked.state ? 'United States'
+                : upcoming ? <><b style={{ color: t.wish }}>{upcoming.booked ? 'Confirmed' : 'Planned'} for {monthName(upcoming.month, 'long')}</b> · {nameOf(picked.code)}</>
                 : picked.city ? `${nameOf(picked.code)}${cityTrip >= 0 ? ` · in your ${[monthName(trips[cityTrip].month), 'trip'].filter(Boolean).join(' ')}` : ''}`
                   : theirs ? (state.visited.includes(picked.code) ? (theirs.includes(picked.code) ? `You and ${friendName} have both been here` : 'Only you have been here') : theirs.includes(picked.code) ? `Only ${friendName} has been here` : 'Neither of you has been here')
                     : deps.tripSummary(trips)}

@@ -336,7 +336,13 @@ export function createWorldMap(
   const fill = (id: string, features: Feature[]) => (map.getSource(id) as maplibre.GeoJSONSource).setData(collection(features));
   const paintPins = () => fill('pins', state.pins.map((p) => point(p.lon, p.lat, { id: p.id })));
   const paintTrips = () => { fill('trips', state.cities.map((c) => point(c.lon, c.lat, { name: c.name, planned: c.planned }))); paintNames(); };
-  const paintNames = () => map.setFilter('city-names', cityFilter([state.found?.name ?? '', ...state.cities.map((c) => c.name)]));
+  const paintNames = () => {
+    const f = state.found;
+    map.setFilter('city-names', cityFilter([f?.name ?? '', ...state.cities.map((c) => c.name)]));
+    // The city you opened has its name above it already.
+    const same = f ? state.cities.filter((c) => Math.abs(c.lon - f.lon) + Math.abs(c.lat - f.lat) < 0.2).map((c) => c.name) : [];
+    map.setFilter('trip-names', ['!', ['in', ['get', 'name'], ['literal', same]]]);
+  };
   const paintSelected = () => {
     map.setFilter('selected', ['==', ['get', 'key'], state.selected ?? '']);
     map.setFilter('selected-state', ['==', ['get', 'code'], state.selectedState ?? '']);
