@@ -1,7 +1,6 @@
 /** The ID page of the passport, and the window to crop its photo. */
 import type * as ReactTypes from 'react';
 import type { AppTheme } from './palettes';
-import { homeOf, readPlan, whoIs } from './plan';
 
 interface Profile { home?: string; avatar?: string | null; passportNote?: string; passportPhoto?: string | null; passportOrigin?: string; passportCitizen?: string }
 interface Mine { user?: { handle?: string } | null; profile: Profile; visited: string[]; landmarks?: string[] }
@@ -103,9 +102,7 @@ export function makeIdPage({ React, headingFont, countries, Lines, PhotoButton, 
     }, []);
     const low = height < 450, wide = width > 640;
     const p: Profile = mine?.profile ?? friend ?? {}, handle = mine?.user?.handle ?? friend?.handle ?? '', edit = !!mine;
-    // Home is where you live, so it is not a country you traveled to.
-    const home = mine ? homeOf(mine, readPlan(whoIs(mine)))?.key : friend?.home;
-    const traveled = (mine?.visited ?? friend?.countries ?? []).filter((c) => c !== home).length, landmarks = (mine?.landmarks ?? friend?.landmarks ?? []).length;
+    const traveled = (mine?.visited ?? friend?.countries ?? []).length, landmarks = (mine?.landmarks ?? friend?.landmarks ?? []).length;
     const number = numberOf(handle || name), code = barsOf(number), coded = codeLines(name, handle, number, nameOf(p.passportCitizen) ?? '', traveled, landmarks);
     const photo = p.passportPhoto || p.avatar, photoH = low ? 126 : Math.min(wide ? 220 : 190, Math.round(height * 0.29) + (wide ? 24 : 0)), photoW = Math.round(photoH / RATIO);
 

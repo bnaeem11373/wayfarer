@@ -7,7 +7,7 @@ import world from './world.json';
 
 interface State {
   user?: { handle?: string } | null;
-  profile?: { home?: string };
+  profile?: { home?: string; homeAdded?: string };
   visited: string[];
   visitedAt?: Record<string, number>;
   stampOrder?: string[];

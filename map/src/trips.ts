@@ -1,4 +1,5 @@
 /** Turns the trips saved in the app into places on the map, and into a route for the replay. */
+import { onlyHome } from './home';
 import { findCities, plain } from './search';
 
 export interface Trip { cities: string[]; month: string; nights: number | null; rating: number; notes: string; /** Confirmed, for a trip that is still to come. */ booked?: boolean }
@@ -60,14 +61,14 @@ export async function spotsOf(trips: Record<string, Trip[]>, known: Known, base:
   return [...all.values()];
 }
 
-interface Travels { visited: string[]; stampOrder?: string[]; trips?: Record<string, Trip[]> }
+interface Travels { visited: string[]; stampOrder?: string[]; trips?: Record<string, Trip[]>; visitedAt?: Record<string, number>; profile?: { homeAdded?: string } }
 
 /** One line of the route: a trip, or a country without trip details. */
 export interface Visit { id: string; key: string; month: string; places: Place[]; extra?: boolean }
 
-/** Places without a date come first, in passport order. Then every dated trip, oldest first. Planned trips stay out. */
+/** Places without a date come first, in passport order. Then every dated trip, oldest first. Planned trips stay out, and so does home when it is only there because you live there. */
 export function visitsOf(state: Travels): Visit[] {
-  const order = [...new Set([...(state.stampOrder ?? []), ...[...state.visited].reverse()])].filter((k) => state.visited.includes(k));
+  const order = [...new Set([...(state.stampOrder ?? []), ...[...state.visited].reverse()])].filter((k) => state.visited.includes(k) && !onlyHome(state, k));
   const visits = order.flatMap((key) => {
     const past = (state.trips?.[key] ?? []).filter((t) => !isPlanned(t));
     return past.length ? past.map((t) => ({ key, month: t.month, places: t.cities.map((city): Place => ({ key, city })) })) : [{ key, month: '', places: [] as Place[] }];

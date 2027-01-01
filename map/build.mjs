@@ -7,7 +7,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchLandmarkList, patchLandmarks, patchLandmarkSpots, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
+import { patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchFriendHome, patchHome, patchHomeList, patchLandmarkList, patchLandmarks, patchLandmarkSpots, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
@@ -25,8 +25,8 @@ const hash = (...parts) => createHash('sha256').update(parts.join('\0')).digest(
 const list = () => fs.readdirSync(assets);
 
 // 1. Files made here
-const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts', 'photo-links': 'photo-links.ts', social: 'social.tsx', landmarks: 'landmarks.ts' };
-const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|photo-links|social|landmarks|chunk)-/.test(f));
+const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts', 'photo-links': 'photo-links.ts', social: 'social.tsx', landmarks: 'landmarks.ts', home: 'home.ts' };
+const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|photo-links|social|landmarks|home|chunk)-/.test(f));
 const libDir = path.join(here, 'node_modules/maplibre-gl');
 const worker = (await transform(fs.readFileSync(path.join(libDir, 'dist/maplibre-gl-worker.mjs'), 'utf8'), { minify: true, target: 'es2022', format: 'esm', legalComments: 'inline' })).code;
 const workerFile = `map-worker-${hash(worker)}.js`;
@@ -58,11 +58,11 @@ const changed = {
   },
   [fileOf('FlipBook')]: async (c) => patchPages(await patchCovers(c, made.covers)),
   [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
-  [fileOf('cloud')]: (c) => patchCloud(c, made['photo-links']),
+  [fileOf('cloud')]: (c) => patchFriendHome(patchCloud(c, made['photo-links'])),
   [fileOf('busy')]: (c) => patchGames(c, made.games),
   [fileOf('backend')]: async (c) => patchLandmarks(patchSaveTrip(await patchBackend(c, made.countries)), made.landmarks),
-  [fileOf('moderation')]: patchStore,
-  [fileOf('PlacesView')]: async (c) => patchLandmarkList(patchStamps(await patchPlaces(c, made.parts)), made.landmarks),
+  [fileOf('moderation')]: async (c) => patchHome(await patchStore(c), made.home),
+  [fileOf('PlacesView')]: async (c) => patchHomeList(patchLandmarkList(patchStamps(await patchPlaces(c, made.parts)), made.landmarks), made.home),
   [fileOf('FriendsView')]: (c) => patchFriends(c, made.social, from),
   [fileOf('CalendarView')]: async (c) => patchTripStatus(await patchCalendar(c, made.social, from)),
   [fileOf('FeedView')]: (c) => patchFeed(c, made.social, from),

@@ -396,3 +396,18 @@ export const patchLandmarkList = (code, file) => newest(code, 'landmarks', file)
   ['children:[e3.place,`, `,s(e3.country)]', 'children:[e3.place,`, `,e3.country===`us`?`USA`:s(e3.country)]'],
   ['overscrollBehavior:`contain`},children:y2.map((e3,t2)=>{let r3=h2.has(e3.id)', 'overscrollBehavior:`contain`},children:!y2.length?(0,S.jsx)(`div`,{style:{padding:`24px 0`,textAlign:`center`,fontSize:14,color:n2.muted},children:`No landmark found. Try a city, state or country.`}):y2.map((e3,t2)=>{let r3=h2.has(e3.id)'],
 ])}`;
+
+/** Home counts as traveled: every change of what is saved on the phone goes through `withHome`. */
+export const patchHome = (code, file) => newest(code, 'home', file) ?? `import{withHome as __withHome}from"./${file}";${swapAll(code, 'The store file', [
+  ['O={...t2??w(O.theme),user:{name:e2.name.trim()||`Traveler`,email:e2.email,handle:N(e2.name,e2.email)},theme:t2?.theme??O.theme};', 'O=__withHome({...t2??w(O.theme),user:{name:e2.name.trim()||`Traveler`,email:e2.email,handle:N(e2.name,e2.email)},theme:t2?.theme??O.theme});'],
+  ['O=e2(O);', 'O=__withHome(e2(O));'],
+])}`;
+/** A friend's home counts too, also before they have opened this version. */
+export const patchFriendHome = (code) => (code.includes('f.push(h.home)') ? code : swapAll(code, 'The account file', [
+  ['c.push({handle:a,name:l,visited:f.length,countries:f,', 'typeof h.home==`string`&&h.home&&!f.includes(h.home)&&f.push(h.home);c.push({handle:a,name:l,visited:f.length,countries:f,'],
+]));
+/** The list of countries says which one is home, and does not offer to remove it. */
+export const patchHomeList = (code, file) => newest(code, 'home', file) ?? `import{homeCountry as __home}from"./${file}";${swapAll(code, 'The places file', [
+  ['onRemove:()=>{I2(_2),v2(null)}', 'onRemove:_2===__home(e2)?void 0:()=>{I2(_2),v2(null)}'],
+  ['u3=H(l3)||(y2===`visited`?`Tap for details`', 'u3=H(l3)||(y2===`visited`?t2===__home(e2)?`Home`:`Tap for details`'],
+])}`;

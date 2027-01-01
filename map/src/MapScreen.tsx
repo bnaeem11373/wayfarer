@@ -5,6 +5,7 @@
 import type * as ReactTypes from 'react';
 import { BASE, WORKER } from './files';
 import type { AppTheme } from './palettes';
+import { homeCountry } from './home';
 import { homeOf, readPlan, savePlan, whoIs } from './plan';
 import { makeReplay } from './Replay';
 import { allVisits, makeRoutePlanner, type Plan } from './RoutePlanner';
@@ -18,7 +19,7 @@ interface Country { code: string; name: string; continent: string }
 interface Friend { handle: string; name: string; visited: number; countries?: string[] }
 interface AppState {
   theme: string; visited: string[]; wish: string[]; landmarks?: string[]; states?: string[]; stampOrder?: string[]; friends: Friend[];
-  trips?: Record<string, Trip[]>; settings?: { units?: string }; profile?: { home?: string }; user?: { handle?: string } | null;
+  trips?: Record<string, Trip[]>; settings?: { units?: string }; profile?: { home?: string; homeAdded?: string }; visitedAt?: Record<string, number>; user?: { handle?: string } | null;
 }
 /** What the card under the map is about: a country, or a state or city inside it. */
 interface Picked { code: string; name: string; state?: string; city?: { name: string; lon: number; lat: number } }
@@ -231,7 +232,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
       sound('tap');
     };
     const who = whoIs(state), home = homeOf(state, plan);
-    const visits = useMemo(() => visitsOf(state), [state.visited, state.stampOrder, allTrips]);
+    const visits = useMemo(() => visitsOf(state), [state.visited, state.stampOrder, state.visitedAt, state.profile, allTrips]);
     const openRoute = () => {
       sound('tap');
       if (!visits.length) { setFriendsOpen(false); setMessage('Mark a country as traveled first. Then watch your trips fly by.'); return; }
@@ -240,6 +241,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
     const changePlan = (next: Plan) => {
       setPlan(next);
       savePlan(who, next);
+      if (next.homeAt !== plan?.homeAt) deps.setStore((s) => ({ ...s })); // home counts as traveled
     };
     const startReplay = async () => {
       if (!plan) return;
@@ -444,6 +446,11 @@ export function makeMapScreen(deps: MapScreenDeps) {
                     ))}
                     <MarkButton t={t} on={!trips.length} onClick={() => addCity(picked.code, picked.city!.name, null)}>{trips.length ? 'New trip' : 'I have been here'}</MarkButton>
                   </>}
+              </div>
+            ) : picked.code === homeCountry(state) ? (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, minHeight: 36, fontSize: 13, color: t.ink }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={t.visited} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flexShrink: 0 }}><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6" /></svg>
+                Your home country. It counts as traveled.
               </div>
             ) : <div style={{ display: 'flex', gap: 8 }}>
               <MarkButton t={t} on={state.visited.includes(picked.code)} onClick={() => mark('visited')}>Traveled</MarkButton>
