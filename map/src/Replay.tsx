@@ -2,7 +2,7 @@
 import type * as ReactTypes from 'react';
 import type { AppTheme } from './palettes';
 import { monthName, type Stop } from './trips';
-import { needsRow, Recorder, videoType, type Titles } from './video';
+import { Recorder, videoType, type Titles } from './video';
 import type { WorldMap } from './worldmap';
 
 interface Props {
@@ -31,7 +31,7 @@ interface Props {
 const many = (n: number, one: string, more: string): [string, string] => [n.toLocaleString('en-US'), n === 1 ? one : more];
 
 export function makeReplay(React: typeof ReactTypes) {
-  const { useEffect, useMemo, useRef, useState } = React;
+  const { useEffect, useRef, useState } = React;
   return function Replay(p: Props) {
     const { t, stops } = p;
     const [at, setAt] = useState({ index: 0, km: 0 });
@@ -50,10 +50,9 @@ export function makeReplay(React: typeof ReactTypes) {
     /** The small line above the place. */
     const above = (s: Stop, i: number) => (s.home ? '' : [s.city && p.nameOf(s.key), p.dates && monthName(s.month, 'long')].filter(Boolean).join(' · '))
       || (i === 0 ? 'Takeoff from' : s.home ? 'Back home' : 'Next stop');
-    const row = useMemo(() => needsRow(p.title, stops.map(above)), [stops, p.title]);
     const land = `${lands.size} ${lands.size === 1 ? 'continent' : 'continents'}`, [count, label] = many(been.size, 'country', 'countries');
     const titles: Titles = {
-      title: p.title, row,
+      title: p.title,
       // The film ends on home. Without a name for the video there is room for a closing line.
       place: !finale ? placeOf(stop) : p.title ? placeOf(p.end) : 'My travels',
       date: !finale ? above(stop, Math.min(next, stops.length - 1)) : !p.title ? land : p.end.home ? 'Home' : 'Last stop',
@@ -105,8 +104,8 @@ export function makeReplay(React: typeof ReactTypes) {
     return (
       <div role="dialog" aria-label="Trip replay" style={{ position: 'absolute', inset: 0, zIndex: 6, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pointerEvents: 'none' }}>
         <div style={{ padding: '10px 16px 34px', display: 'flex', gap: 12, background: `linear-gradient(${t.bg}, ${t.bg}d9 55%, transparent)` }}>
-          <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-            {p.title && <div style={{ ...big, fontSize: Math.min(16, 560 / p.title.length), lineHeight: '18px', textAlign: 'right', whiteSpace: 'nowrap', ...(row ? { marginBottom: 4 } : { position: 'absolute', right: 0, top: 0 }) }}>{p.title}</div>}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {p.title && <div style={{ ...big, fontSize: Math.min(25, 560 / p.title.length), lineHeight: '30px', marginBottom: 2, textAlign: 'right', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{p.title}</div>}
             <div aria-live="polite">
               <div style={{ fontSize: 14, lineHeight: '18px', fontWeight: 700, color: t.visited, minHeight: 18 }}>{titles.date}</div>
               <div style={{ ...big, fontSize: Math.min(30, 520 / titles.place.length), lineHeight: '33px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{titles.place}</div>
