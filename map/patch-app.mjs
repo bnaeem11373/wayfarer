@@ -126,6 +126,68 @@ async function patchFile(code, files, what, build) {
   return squeeze(s.toString());
 }
 
+/** The colors of the paper, where a passport can give its own. Canvas drawings do not use these. */
+const PAPER = { F4EEDC: 'paper', EDE5CC: 'back', D9CFB2: 'edge', E3D9BD: 'lines', E6DCC1: 'lines', '8C7F5E': 'soft', '6B6046': 'soft' };
+const tinted = (code) => code.replace(/(?<!,)#(\w{6})\b/g, (all, c) => (PAPER[c] ? `var(--pp-${PAPER[c]},${all})` : all));
+/** Puts the paper colors of cover `cover` around a built part. */
+const inPaper = (jsx, cover, part) => ` (0,${jsx}.jsx)("div",{style:{display:"contents",...__paperVars(${cover})},children:${part}})`;
+
+/** The inside of the passport: the ID page with its own photo, paper that goes with the cover, and stamps that only show real dates. */
+export const patchPassport = (code, parts) => patchFile(code, { parts }, 'The passport file', ({ s, fns, only, text, must }) => {
+  const file = (name) => { const m = code.match(new RegExp(`\\./${name}-[\\w-]+\\.js`)); must(m, `${name} import`); return m[0]; };
+  const mine = fns.get('k'), friend = fns.get('j'), page = fns.get('A');
+  must(mine && friend && page && text(page).includes('`BEARER`'), 'pages');
+  const call = (root, name, test = () => true) => only(root, 'CallExpression', (c, n) => c.startsWith(`(0,E.jsx)(${name},{`) && n.arguments.length === 2 && test(c), name);
+  const props = (node) => new Map(node.arguments[1].properties.map((q) => [q.key.name, text(q.value)]));
+  for (const [root, cover, store] of [[mine, 'C', 'e'], [friend, 'x', 'e']]) {
+    const own = root === mine, id = call(root, 'A'), p = props(id);
+    s.overwrite(id.start, id.end, ` (0,E.jsx)(__IdPage,{${own ? 'mine' : 'friend'}:${store},name:${p.get('name')},cities:${p.get('cities')},achievements:${p.get('achievements')}${own ? `,onPhoto:${p.get('onPhoto')}` : ''}})`);
+    const stamps = call(root, 'M').arguments[1].properties.find((q) => q.key.name === 'dates').value;
+    s.overwrite(stamps.start, stamps.end, `__stampDates(${store}.trips)`);
+    for (const part of [call(root, 'h'), call(root, 'y')]) { s.appendLeft(part.start, inPaper('E', cover, '').slice(0, -2)); s.appendRight(part.end, '})'); }
+  }
+  // The list to change the order of the stamps shows the same dates.
+  const row = only(mine, 'ConditionalExpression', (c) => /^e\.visitedAt\?\.\[t\]\?new Intl/.test(c), 'dates in the list');
+  s.overwrite(row.start, row.end, text(row).replace(/e\.visitedAt(\?\.)?\[t\]/g, '__stampDates(e.trips)[t]'));
+  const crop = call(mine, 'p'), q = props(crop), close = q.get('onCancel');
+  s.overwrite(crop.start, crop.end, ` (0,E.jsx)(__IdPhoto,{file:${q.get('file')},t:${q.get('t')},old:e.profile.passportPhoto,onDone:${close}})`);
+  s.overwrite(page.start, page.end, '');
+  s.append(';var __deps={React:T,headingFont:a,countries:__countries,Lines:_,PhotoButton:x,setStore:c,sound:l,readPhoto:__readPhoto,keepPhoto:__keepPhoto,dropPhoto:__dropPhoto},__IdPage=__makeIdPage(__deps),__IdPhoto=__makeIdPhoto(__deps);');
+  s.prepend(`import{makeIdPage as __makeIdPage,makeIdPhoto as __makeIdPhoto,paperVars as __paperVars,stampDates as __stampDates}from"./${parts}";import{r as __countries}from"${file('moderation')}";import{__readPhoto,__keepPhoto,__dropPhoto}from"${file('FlipBook')}";`);
+}).then(tinted);
+
+/** The pages that turn: paper in the color of the cover, and the photo reader for the ID photo. */
+export function patchPages(code) {
+  if (!code.includes('__readPhoto')) {
+    if (!/async function x\(\w+\)\{.{0,80}createImageBitmap/.test(code)) throw new Error('The photo reader is not where it was');
+    const cloud = code.match(/import\{f as p\}from"(\.\/cloud-[\w-]+\.js)"/);
+    if (!cloud) throw new Error('The photo storage is not where it was');
+    code = `import{l as __dropPhoto}from"${cloud[1]}";${code};export{x as __readPhoto,p as __keepPhoto,__dropPhoto};`;
+  }
+  return tinted(code);
+}
+export const patchStamps = tinted;
+
+/** The page that shows a new stamp is a page of your passport too, and a friend's ID page comes along with the friend. */
+export function patchNewStamp(code, parts) {
+  if (!code.includes('__paperVars')) {
+    const page = code.match(/onClick:\(\)=>(\w+)\(`fly`\),style:\{position:`absolute`,inset:0,zIndex:58,/), date = code.match(/date:(\w+)\.visitedAt\?\.\[(\w+)\]\?\?Date\.now\(\),size:168/);
+    if (!page || !date) throw new Error('The new stamp page is not where it was');
+    code = code.replace(date[0], `date:__stampDates(${date[1]}.trips)[${date[2]}],size:168`).replace(page[0], `${page[0]}...__paperVars(ye(${date[1]}.profile.passportCover)),`);
+    code = `import{paperVars as __paperVars,stampDates as __stampDates}from"./${parts}";${code}`;
+    const kept = '`Your profile, photo and bio`', told = 'home country, passport note, countries,';
+    if (code.split(kept).length !== 2 || code.split(told).length !== 2) throw new Error('The privacy text is not where it was');
+    code = code.replace(told, 'home country, passport note, passport photo, country of origin, citizenship, countries,').replace(kept, '`Your profile, photos, passport and bio`');
+  }
+  return tinted(code);
+}
+export function patchCloud(code) {
+  if (code.includes('passportOrigin')) return code;
+  const note = /passportNote:typeof (\w+)\.passportNote==`string`\?\1\.passportNote:void 0,/, m = code.match(note);
+  if (!m) throw new Error('The list of friends is not where it was');
+  return code.replace(note, (all) => all + ['passportPhoto', 'passportOrigin', 'passportCitizen'].map((k) => all.replaceAll('passportNote', k)).join(''));
+}
+
 /** The profile: the big passport, and how many countries were new this year. */
 export const patchProfile = (code, parts, stats) => patchFile(code, { parts, stats }, 'The App file', ({ s, fns, only, text, must }) => {
   const me = fns.get('hn'), card = fns.get('En');

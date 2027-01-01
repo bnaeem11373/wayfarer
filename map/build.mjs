@@ -7,7 +7,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchApp, patchBackend, patchCovers, patchGames, patchPlaces, patchProfile, patchSplash, patchStats, patchStore, updateApp } from './patch-app.mjs';
+import { patchApp, patchBackend, patchCloud, patchCovers, patchGames, patchNewStamp, patchPages, patchPassport, patchPlaces, patchProfile, patchSplash, patchStamps, patchStats, patchStore, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
@@ -53,13 +53,15 @@ const changed = {
   [appFile]: async (app) => {
     app = patchSplash(app, made.splash);
     app = /map-screen-\w+\.js/.test(app) ? await updateApp(app, made['map-screen']) : await patchApp(app, made['map-screen']);
-    return patchProfile(app, made.parts, made.stats);
+    return patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts);
   },
-  [fileOf('FlipBook')]: (c) => patchCovers(c, made.covers),
+  [fileOf('FlipBook')]: async (c) => patchPages(await patchCovers(c, made.covers)),
+  [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
+  [fileOf('cloud')]: patchCloud,
   [fileOf('busy')]: (c) => patchGames(c, made.games),
   [fileOf('backend')]: (c) => patchBackend(c, made.countries),
   [fileOf('moderation')]: patchStore,
-  [fileOf('PlacesView')]: (c) => patchPlaces(c, made.parts),
+  [fileOf('PlacesView')]: async (c) => patchStamps(await patchPlaces(c, made.parts)),
   [fileOf('StatsView')]: (c) => patchStats(c, made.stats, cities, known),
 };
 const patched = await Promise.all(Object.entries(changed).map(async ([file, patch]) => [file, await patch(read(file))]));
@@ -85,5 +87,5 @@ fs.writeFileSync(index, swap(fs.readFileSync(index, 'utf8')));
 fs.writeFileSync(path.join(out, 'version.txt'), String(Date.now()));
 
 const size = (f) => `${Math.round(fs.statSync(path.join(assets, f)).size / 1024)} KB`;
-for (const f of list().filter((f) => /^(App|map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|backend|moderation|PlacesView|FlipBook)-.*js$/.test(f))) console.log(f, size(f));
+for (const f of list().filter((f) => /^(App|map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|backend|moderation|PlacesView|FlipBook|PassportView)-.*js$/.test(f))) console.log(f, size(f));
 console.log('renamed', names.size, 'files');

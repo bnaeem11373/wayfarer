@@ -8,6 +8,7 @@ The passport covers are drawn here too, one for each achievement that unlocks on
 - `node build.mjs` puts the map into the site itself. The site goes live once that reaches `main`.
 - `src/worldmap.ts` is the map, `flight.ts` the replay, `video.ts` its video, `covers.tsx` the covers, `splash.tsx` the opening screen, `MapScreen.tsx` the screen.
 - `src/passport-card.tsx` is the passport on the profile, `states-map.tsx` the 50 states, `games.tsx` the maps of the matches, `stats.ts` the miles and years.
+- `src/passport-page.tsx` is the ID page inside the passport and the window for its photo. `passport-paper.ts` gives the paper a little of the cover's color and decides which stamps show a date (only countries with a dated trip).
 - `src/countries.json` and `us-shapes.json` are the outlines the app always had, packed smaller by `make-countries.mjs` and `make-us.mjs`.
 - `patch-app.mjs` swaps these into the built app, whose own source is not in this repository.
 
