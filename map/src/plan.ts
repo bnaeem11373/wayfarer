@@ -24,7 +24,9 @@ export const readPlan = (who: string): Plan => {
 export const savePlan = (who: string, plan: Plan) => {
   try { localStorage.setItem(PLAN_KEY + who, JSON.stringify(plan)); } catch { /* full or private storage: the choice still works now */ }
 };
-interface Person { user?: { handle?: string } | null; profile?: { home?: string } }
+const GUEST = 'guest@wayfarer.app';
+interface Person { user?: { handle?: string; email?: string } | null; profile?: { home?: string } }
 export const whoIs = (state: Person) => state.user?.handle ?? 'guest';
-/** Home as chosen for the replay, or else the country in the profile. */
-export const homeOf = (state: Person, plan: Plan | null): Place | null => plan?.homeAt ?? (state.profile?.home ? { key: state.profile.home } : null);
+export const isGuest = (state: Person) => state.user?.email === GUEST;
+/** Home as chosen for the replay, or else the country in the profile. A guest has no replay, so an old choice no longer counts. */
+export const homeOf = (state: Person, plan: Plan | null): Place | null => (isGuest(state) ? null : plan?.homeAt) ?? (state.profile?.home ? { key: state.profile.home } : null);

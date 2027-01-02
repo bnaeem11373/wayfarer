@@ -566,3 +566,27 @@ export const patchGuide = (code, file) => {
   if (/\b(jn|Mn|Nn|Pn|An|On|kn)\(\)|\(Pn,/.test(c)) throw new Error('Something still uses the old home screen page');
   return `import{makeGuide as __makeGuide}from"./${file}";${c};var __guide=__makeGuide({React:I,headingFont:f,sound:P});`;
 };
+/**
+ * The guest is not signed in, so the menu and Settings offer to sign up instead of to log out. An old guest map no longer
+ * comes back without asking. "Reset to sample data" is gone: it put made-up trips over the map of a real account.
+ */
+export const patchGuest = (code, file) => {
+  const again = newest(code, 'guest', file);
+  if (again) return again;
+  const call = '(0,L.jsx)(Hn,{t:t2,name:s(e3),';
+  if (code.split(call).length !== 3) throw new Error('The App file does not show the account menu in two places');
+  const enter = '`M9 4H5v16h4M13 8l4 4-4 4M17 12H9`';
+  const c = swapAll(code.replaceAll(call, '(0,L.jsx)(Hn,{guest:e3.user?.email===l.email,t:t2,name:s(e3),'), 'The App file', [
+    ['function Hn({t:e3,', 'function Hn({guest:__guest0,t:e3,'],
+    ['children:`Signed in`', 'children:__guest0?`Not signed in`:`Signed in`'],
+    ['color:e3.danger},onClick:()=>{u2(true),P(`tap`)},children:[m2((0,L.jsxs)(', `color:__guest0?e3.visited:e3.danger},onClick:()=>{__guest0?f2(o2):(u2(true),P(\`tap\`))},children:[m2(__guest0?(0,L.jsx)(\`path\`,{d:${enter}}):(0,L.jsxs)(`],
+    ['(0,L.jsx)(`path`,{d:`M10 8l-4 4 4 4M6 12h10`})]})),`Log out`]', '(0,L.jsx)(`path`,{d:`M10 8l-4 4 4 4M6 12h10`})]})),__guest0?`Sign up or log in`:`Log out`]'],
+    ['onClick:()=>g2(true),style:{...tt(r2),width:`100%`,display:`flex`,alignItems:`center`,justifyContent:`center`,gap:8,color:r2.danger,borderColor:`${r2.danger}66`}', 'onClick:()=>{t2.user?.email===l.email?(P(`tap`),Qe()):g2(true)},style:{...tt(r2),width:`100%`,display:`flex`,alignItems:`center`,justifyContent:`center`,gap:8,...t2.user?.email===l.email?{color:r2.visited}:{color:r2.danger,borderColor:`${r2.danger}66`}}'],
+    ['{d:`M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11`})}),`Log out`]', `{d:t2.user?.email===l.email?${enter}:\`M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11\`})}),t2.user?.email===l.email?\`Sign up or log in\`:\`Log out\`]`],
+    ['d2?(0,L.jsx)(`button`,{onClick:()=>{b(),p2(false),S2(`Data reset to the sample set`)},style:{...tt(r2),background:r2.danger,color:r2.dark?`#1A0505`:`#FFFFFF`,border:0,fontWeight:700},children:`Tap again to reset`}):(0,L.jsx)(`button`,{onClick:()=>{p2(true),setTimeout(()=>p2(false),4e3)},style:tt(r2),children:`Reset to sample data`})', 't2.user?.email===l.email&&(0,L.jsx)(__guest.EmptyMap,{t:r2,style:tt(r2)})'],
+    ['(0,L.jsx)(`button`,{onClick:()=>u2(`delete`),', 't2.user?.email!==l.email&&(0,L.jsx)(`button`,{onClick:()=>u2(`delete`),'],
+    ['`Export, reset, delete account`', 't2.user?.email===l.email?`Export, start with an empty map`:`Export, delete account`'],
+    ['(0,L.jsx)(`button`,{onClick:H,style:{height:40,border:0,background:`transparent`,color:t2.visited,fontSize:15,fontWeight:700,cursor:`pointer`},children:`Continue as guest`})', '(0,L.jsx)(__guest.GuestButton,{t:t2,style:{height:40,border:0,background:`transparent`,color:t2.visited,fontSize:15,fontWeight:700,cursor:`pointer`}})'],
+  ]);
+  return `import{makeGuest as __makeGuest}from"./${file}";${c};var __guest=__makeGuest({React:I,headingFont:f,sound:P,nameOf:g,enter:H});`;
+};

@@ -6,7 +6,7 @@ import type * as ReactTypes from 'react';
 import { BASE, WORKER } from './files';
 import type { AppTheme } from './palettes';
 import { homeCountry } from './home';
-import { homeOf, readPlan, savePlan, whoIs } from './plan';
+import { homeOf, isGuest, readPlan, savePlan, whoIs } from './plan';
 import { makeReplay } from './Replay';
 import { allVisits, makeRoutePlanner, type Plan } from './RoutePlanner';
 import { findCities, plain, type City } from './search';
@@ -24,7 +24,6 @@ interface AppState {
 /** What the card under the map is about: a country, or a state or city inside it. */
 interface Picked { code: string; name: string; state?: string; city?: { name: string; lon: number; lat: number } }
 type Component = ReactTypes.ComponentType<any>;
-const GUEST = 'guest@wayfarer.app';
 
 export interface MapScreenDeps {
   React: typeof ReactTypes;
@@ -238,7 +237,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
       else await deps.places.saveTripAt(code, index, { ...trip, cities });
       sound('tap');
     };
-    const guest = state.user?.email === GUEST;
+    const guest = isGuest(state);
     useEffect(() => {
       if (!locked) return;
       const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setLocked(false); };
