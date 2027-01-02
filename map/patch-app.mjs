@@ -474,6 +474,12 @@ export const patchAccounts = (code) => (code.includes('__endLogin') ? code : swa
   ['if(!(await Q.functions.invoke(`delete-account`,{method:`POST`})).error){Ba=!1;try{await Q.auth.signOut()}catch{}s(),i(null);return}await Q.rpc(`delete_my_data`);let n=await Q.from(`atlases`).delete().eq(`user_id`,t);if(n.error&&!/does not exist|schema cache/i.test(n.error.message))throw Error(Ha(n.error.message));await Co(t),Ba=!1,await Q.auth.signOut(),s(),i(null)}',
     'window.clearTimeout(Va);if((await Q.functions.invoke(`delete-account`,{method:`POST`})).error)throw Error(`The account could not be deleted. Check your connection and try again.`);await __endLogin(t)}'],
 ]));
+/** Some handles are longer than 10 letters, from before that rule, or were made from a name of 1 or 2. Friends could not add them. */
+export const patchHandles = (code) => (code.includes('.atlas`') ? code : swapAll(code, 'The account file', [
+  ['async function yo(e){let t=e.trim().replace(/^@/,``).toLowerCase();if(!/^[a-z0-9._]{3,10}$/.test(t))throw Error(`Handles are 3–10 letters, numbers, dots or underscores.`)',
+    'async function yo(e){let t=e.trim().replace(/^@/,``).toLowerCase();if(!/^[a-z0-9._]{1,20}$/.test(t))throw Error(`Handles have only letters, numbers, dots or underscores.`)'],
+  ['var so=(e,t)=>(e||', 'var so=(e,t)=>{let n=__slug(e,t);return n.length<3?`${n}.atlas`:n},__slug=(e,t)=>(e||'],
+]));
 /** The page to delete the account, and the privacy page, say what happens to the other games. */
 export const patchDeletePage = (code) => (code.includes('Saap Seedhi') ? code : swapAll(code, 'The App file', [
   ['children:`This can\'t be undone.`})', 'children:`This can\'t be undone. Your Saap Seedhi and Imposter accounts are not touched.`})'],

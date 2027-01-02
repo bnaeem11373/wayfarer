@@ -7,7 +7,7 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchAccounts, patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchDeletePage, patchEditButton, patchEditPage, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchFriendHome, patchHome, patchHomeList, patchLandmarkList, patchLandmarks, patchPins, patchRing, patchLandmarkSpots, patchLegal, patchBlocks, patchSafeCloud, patchSafety, patchMe, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
+import { patchAccounts, patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchDeletePage, patchEditButton, patchEditPage, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchFriendHome, patchHandles, patchHome, patchHomeList, patchLandmarkList, patchLandmarks, patchPins, patchRing, patchLandmarkSpots, patchLegal, patchBlocks, patchSafeCloud, patchSafety, patchMe, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
@@ -58,7 +58,7 @@ const changed = {
   },
   [fileOf('FlipBook')]: async (c) => patchPins(patchRing(patchEditPage(patchPages(await patchCovers(c, made.covers))))),
   [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
-  [fileOf('cloud')]: (c) => patchSafeCloud(patchAccounts(patchFriendHome(patchCloud(c, made['photo-links'])))),
+  [fileOf('cloud')]: (c) => patchHandles(patchSafeCloud(patchAccounts(patchFriendHome(patchCloud(c, made['photo-links']))))),
   [fileOf('busy')]: (c) => patchGames(c, made.games),
   [fileOf('backend')]: async (c) => patchBlocks(patchLandmarks(patchSaveTrip(await patchBackend(c, made.countries)), made.landmarks), fileOf('cloud')),
   [fileOf('moderation')]: async (c) => patchHome(await patchStore(c), made.home),

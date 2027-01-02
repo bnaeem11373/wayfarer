@@ -163,7 +163,7 @@ export function makeSocial(deps: Deps) {
         </div>
         {adding && (loggedIn ? (
           <div style={{ display: 'flex', gap: 8 }}>
-            <input ref={field} value={text} maxLength={11} onChange={(e) => setText(e.target.value.replace(/^@/, '').slice(0, 10))} onKeyDown={(e) => e.key === 'Enter' && add()}
+            <input ref={field} value={text} maxLength={21} onChange={(e) => setText(e.target.value.replace(/^@/, '').slice(0, 20))} onKeyDown={(e) => e.key === 'Enter' && add()}
               placeholder="@username" aria-label="Friend's handle" autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false} enterKeyHint="send" name="wf-friend-handle"
               style={{ flex: 1, minWidth: 0, height: 44, borderRadius: 12, border: `1px solid ${t.line}`, background: t.surface, color: t.ink, padding: '0 12px', fontSize: 16 }} />
             <button onClick={add} style={button(t)}>Send request</button>
