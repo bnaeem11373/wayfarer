@@ -11,7 +11,7 @@ import { makeReplay } from './Replay';
 import { allVisits, makeRoutePlanner, type Plan } from './RoutePlanner';
 import { findCities, plain, type City } from './search';
 import { hasCity, isPlanned, monthName, inOrder, spotsOf, stopAt, stopsOf, visitsOf, type Spot, type Stop, type Trip } from './trips';
-import type { MapState, Status, View, WorldMap } from './worldmap';
+import type { MapEvents, MapState, Status, View, WorldMap } from './worldmap';
 import world from './states.json';
 
 interface Landmark { id: string; name: string; place: string; country: string; wonder?: boolean }
@@ -69,6 +69,8 @@ fetch(WORKER).catch(() => {});
 const states = world as unknown as State[];
 const stateName = (code: string) => states.find((s) => s[1].toLowerCase() === code)?.[0] ?? '';
 const NO_TRIPS = {}, NONE: string[] = [];
+/** The map stays when another tab opens, so that coming back does not build it again. */
+let kept: { el: HTMLDivElement; map: WorldMap } | null = null;
 
 export function makeMapScreen(deps: MapScreenDeps) {
   const { React, nameOf, TripSheet, DailyChallenge, LegendChip, MarkButton, sound } = deps;
@@ -146,16 +148,26 @@ export function makeMapScreen(deps: MapScreenDeps) {
 
     useEffect(() => {
       let closed = false;
-      engine().then(({ createWorldMap }) => {
-        if (closed || !host.current) return;
-        map.current = createWorldMap(host.current, nameOf, latest.current, {
+      const events: MapEvents = {
           onPick: (code, name) => { sound('tap'); setFriendsOpen(false); setPinId(null); setFound(null); setPicked({ code, name }); },
           onPin: (id) => { sound('tap'); setPicked(null); setPinId(id); },
           onState: (code) => { sound('tap'); setPinId(null); setFound(null); setPicked(code === 'dc' ? { code: 'us', name: nameOf('us') } : { code: 'us', name: stateName(code), state: code }); },
           onCity: ({ name, key, lon, lat }) => { sound('tap'); setPinId(null); setFound({ name, lon, lat }); setPicked({ code: key, name, city: { name, lon, lat } }); },
-        }, BASE, WORKER);
+      };
+      if (kept) {
+        host.current!.append(kept.el);
+        if (kept.map.wake(latest.current, events)) map.current = kept.map;
+        else { kept.map.destroy(); kept.el.remove(); kept = null; }
+      }
+      if (!kept) engine().then(({ createWorldMap }) => {
+        if (closed || !host.current) return;
+        const el = document.createElement('div');
+        el.style.cssText = 'position:absolute;inset:0';
+        host.current.append(el);
+        map.current = createWorldMap(el, nameOf, latest.current, events, BASE, WORKER);
+        kept = { el, map: map.current };
       }).catch((error) => { console.error('The map could not start', error); if (!closed) setFailed(true); });
-      return () => { closed = true; map.current?.destroy(); map.current = null; };
+      return () => { closed = true; map.current?.sleep(); kept?.el.remove(); map.current = null; };
     }, []);
     useEffect(() => { map.current?.update(latest.current); }, [t, view, statusOf, pins, found, cityPins, myStates, now.selected, now.selectedState, now.paused]);
 

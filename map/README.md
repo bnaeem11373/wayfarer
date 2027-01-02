@@ -26,3 +26,6 @@ The passport covers are drawn here too, one for each achievement that unlocks on
 The data in `../map-data` is already made. To make it again, run `make-world.py`, then `make-tiles.mjs`.
 Sources: Natural Earth 1:10m (borders, lakes, states), GeoNames (234,908 cities and towns, CC BY 4.0)
 and geoBoundaries (Palestine, CC BY 4.0). The app's About page carries the credits.
+- `src/sw.js` keeps the files of the app on the phone (not photos or anything from an account). The build fills in the version and the list of files. The page itself always comes from the internet first, so nobody stays on an old version.
+- The build also lists in `index.html` what the first screen needs, between `<!--start-->` marks, so those files load at once.
+- The map stays alive when another tab opens: `sleep` and `wake` in `src/worldmap.ts`.

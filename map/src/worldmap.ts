@@ -42,7 +42,17 @@ export interface WorldMap {
   reset(): void;
   /** Flies a plane along the stops on the globe. Coloring starts empty and fills up on the way. */
   play(film: Film): { stop(): void };
+  /** Another tab is open. The map keeps everything it has drawn, but it stands still. */
+  sleep(): void;
+  /** Back again, the same as a new map would be. False when the phone took its memory away: then it needs a new one. */
+  wake(next: MapState, events: MapEvents): boolean;
   destroy(): void;
+}
+export interface MapEvents {
+  onPick(key: string, name: string): void;
+  onPin(id: string): void;
+  onState(code: string): void;
+  onCity(city: { name: string; key: string; lon: number; lat: number }): void;
 }
 export interface Film {
   stops: { key: string; lon?: number; lat?: number }[];
@@ -198,12 +208,7 @@ export function createWorldMap(
   host: HTMLElement,
   nameOf: (key: string) => string,
   initial: MapState,
-  events: {
-    onPick(key: string, name: string): void;
-    onPin(id: string): void;
-    onState(code: string): void;
-    onCity(city: { name: string; key: string; lon: number; lat: number }): void;
-  },
+  events: MapEvents,
   base: string,
   workerUrl: string,
 ): WorldMap {
@@ -242,6 +247,7 @@ export function createWorldMap(
     touchPitch: false,
     pitchWithRotate: false,
     fadeDuration: 150,
+    trackResize: false, // done below, and not while the map sleeps
     pixelRatio: Math.min(2, window.devicePixelRatio || 1),
   });
   map.touchZoomRotate.disableRotation();
@@ -428,7 +434,11 @@ export function createWorldMap(
     map.on('mouseleave', id, () => { map.getCanvas().style.cursor = ''; });
   }
 
+  let last = size();
   const resizer = new ResizeObserver(() => {
+    const now = size();
+    if (now.w === last.w && now.h === last.h) return;
+    last = now;
     map.resize();
     flight?.resize();
     if (!ready) return;
@@ -523,6 +533,36 @@ export function createWorldMap(
           map.easeTo({ center: [home().lon, home().lat], zoom: homeZoom(), duration: 700 });
         },
       };
+    },
+    sleep() {
+      cancelAnimationFrame(spin);
+      cancelAnimationFrame(unroll);
+      resizer.disconnect();
+      map.stop();
+    },
+    wake(next, heard) {
+      if (map.painter.context.gl.isContextLost()) return false;
+      events = heard;
+      const turned = next.view !== state.view;
+      state = { ...state, view: next.view };
+      this.update(next);
+      resizer.observe(host);
+      const now = size();
+      if (now.w !== last.w || now.h !== last.h) { last = now; map.resize(); }
+      if (ready) {
+        cancelAnimationFrame(unroll);
+        map.stop();
+        map.setMinZoom(-2);
+        const to = state.view === '2d' ? 1 : 0;
+        if (turned || flat !== to) { flat = to; applyFlat(); }
+        map.jumpTo({ center: [home().lon, home().lat], zoom: homeZoom() });
+        applyLimits();
+        placeHalo();
+      }
+      lastTouch = performance.now() - SPIN_DELAY + 1200;
+      before = performance.now();
+      if (!calm) spin = requestAnimationFrame(spinStep);
+      return true;
     },
     destroy() {
       gone = true;

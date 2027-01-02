@@ -88,8 +88,24 @@ for (const f of js) {
   if (names.has(f) || next !== c) fs.writeFileSync(path.join(assets, names.get(f) ?? f), next);
 }
 const index = path.join(out, 'index.html');
-fs.writeFileSync(index, swap(fs.readFileSync(index, 'utf8')));
-fs.writeFileSync(path.join(out, 'version.txt'), String(Date.now()));
+const html = swap(fs.readFileSync(index, 'utf8')), version = String(Date.now());
+
+// 4. Everything the first screen needs is asked for at once, instead of one file after the other
+const begin = new Set(), importsOf = (c) => [...c.matchAll(/(?:\bfrom|\bimport)\s*["'`]\.\/([\w-]+\.js)["'`]/g)].map((m) => m[1]);
+const follow = (f) => { if (begin.has(f) || !fs.existsSync(path.join(assets, f))) return; begin.add(f); importsOf(read(f)).forEach(follow); };
+const main = html.match(/assets\/(pages-[\w-]+\.js)/)[1];
+follow(main);
+follow(names.get(appFile) ?? appFile);
+begin.delete(main);
+const styles = list().filter((f) => /^App-.*css$/.test(f));
+const links = [...[...begin].map((f) => `<link rel="modulepreload" crossorigin href="./assets/${f}">`), ...styles.map((f) => `<link rel="preload" as="style" crossorigin href="./assets/${f}">`)].join('');
+fs.writeFileSync(index, html.replace(/<!--start-->.*?<!--\/start-->/s, () => `<!--start-->${links}<!--/start-->`).replace(/(<meta name="wf-build" content=")\d*/, `$1${version}`));
+fs.writeFileSync(path.join(out, 'version.txt'), version);
+
+// 5. The files that stay on the phone
+const unused = /^admin1-/;
+const keep = [...list().filter((f) => /\.(js|css)$/.test(f) && !unused.test(f)).map((f) => `./assets/${f}`), './manifest.webmanifest', './icon-180.png?v=globe', './icon-192.png?v=globe'];
+fs.writeFileSync(path.join(out, 'sw.js'), fs.readFileSync(path.join(here, 'src/sw.js'), 'utf8').replace('__BUILD__', version).replace('__FILES__', () => JSON.stringify(keep)));
 
 const size = (f) => `${Math.round(fs.statSync(path.join(assets, f)).size / 1024)} KB`;
 for (const f of list().filter((f) => /^(App|map-screen|worldmap|map-worker|covers|splash|games|parts|stats|social|landmarks|countries|us-shapes|backend|moderation|PlacesView|FlipBook|PassportView)-.*js$/.test(f))) console.log(f, size(f));
