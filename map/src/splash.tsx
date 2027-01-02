@@ -1,5 +1,6 @@
 /**
  * The opening screen: a holographic globe with planes and their trails, in the colors of your theme.
+ * The planes leave gas in their own color. A heartbeat goes out from the globe and lights the stars on its way.
  * One more plane flies past and leaves the name glowing behind it, under a drifting sky with shooting stars.
  */
 import type * as ReactTypes from 'react';
@@ -40,17 +41,54 @@ function colorsOf(t: AppTheme) {
 }
 
 const noise = (i: number, k: number) => { const v = Math.sin(i * k) * 43758.5453; return v - Math.floor(v); };
-const STARS = Array.from({ length: 180 }, (_, i) => {
+/** One heartbeat: a thump, a softer one right after it, then quiet. From 0 to 1. */
+const BEAT = 960;
+const thump = (q: number) => (q <= 0 ? 0 : Math.min(1, q / 0.07) * Math.exp(-Math.max(0, q - 0.07) * 5.2));
+const beatAt = (ms: number) => {
+  if (ms < 0) return 0;
+  const q = (ms % BEAT) / BEAT;
+  return Math.min(1, thump(q) + 0.55 * thump(q - 0.27) + (ms >= BEAT ? 0.55 * thump(q + 0.73) : 0));
+};
+
+/** Pictures of light, drawn once for each color. Painting them is much faster than a blur on every frame. */
+const pictures = new Map<string, HTMLCanvasElement>();
+function picture(id: string, size: number, draw: (g: CanvasRenderingContext2D) => void) {
+  let el = pictures.get(id);
+  if (!el) {
+    el = document.createElement('canvas');
+    el.width = el.height = size;
+    const g = el.getContext('2d');
+    if (g) draw(g);
+    pictures.set(id, el);
+  }
+  return el;
+}
+const blob = (g: CanvasRenderingContext2D, color: string, x: number, y: number, r: number, alpha: number) => {
+  const light = g.createRadialGradient(x, y, 0, x, y, r);
+  light.addColorStop(0, color); light.addColorStop(0.4, `${color}66`); light.addColorStop(1, `${color}00`);
+  g.globalAlpha = alpha; g.fillStyle = light; g.fillRect(x - r, y - r, r * 2, r * 2);
+};
+const glowOf = (color: string) => picture(`glow${color}`, 64, (g) => blob(g, color, 32, 32, 32, 1));
+/** A puff of gas: a few soft lumps with gaps between them. There are four shapes. */
+const puffOf = (color: string, shape: number) => picture(`puff${shape}${color}`, 96, (g) => {
+  for (let i = 0; i < 9; i++) {
+    const turn = i * 2.4 + shape * 1.7, far = 23 * noise(i + 1 + shape * 9, 7.13);
+    blob(g, color, 48 + Math.cos(turn) * far, 48 + Math.sin(turn) * far, 14 + 12 * noise(i + 3 + shape * 9, 3.71), 0.42);
+  }
+});
+
+const STARS = Array.from({ length: 210 }, (_, i) => {
   const kind = i % 17;
   // Bigger stars are nearer, so they drift faster.
-  return { u: noise(i, 12.9898), v: noise(i, 78.233), a: 0.2 + (i % 7) * 0.1, r: kind === 0 ? 1.7 : kind % 5 === 0 ? 1.15 : 0.55, spark: kind === 0, p: i * 0.7, drift: kind === 0 ? 15 : kind % 5 === 0 ? 9 : 4.5 };
+  return { u: noise(i, 12.9898), v: noise(i, 78.233), a: 0.2 + (i % 7) * 0.1, r: kind === 0 ? 1.7 : kind % 5 === 0 ? 1.15 : 0.55, spark: kind === 0, tint: i % 4, p: i * 0.7, drift: kind === 0 ? 15 : kind % 5 === 0 ? 9 : 4.5 };
 });
 /** side and climb tilt the circle a group of planes flies. */
 const TRACKS = [
   { side: -1.15, climb: -0.5, n: 3 }, { side: -0.72, climb: -0.36, n: 2 }, { side: -0.38, climb: -0.18, n: 3 },
   { side: 0.38, climb: 0.18, n: 3 }, { side: 0.72, climb: 0.36, n: 2 }, { side: 1.15, climb: 0.5, n: 3 },
-].flatMap((e, color) => Array.from({ length: e.n }, (_, i) => ({ side: e.side, climb: e.climb, phase: (i * 2 * Math.PI) / e.n + (Math.PI / 7) * color, color })));
-const SPEED = 2.6, TRAIL = 0.55;
+].flatMap((e, color) => Array.from({ length: e.n }, (_, i) => ({ side: e.side, climb: e.climb, phase: (i * 2 * Math.PI) / e.n + (Math.PI / 7) * color, color, lane: color * 5 + i })));
+/** The bright line right behind a plane, the gas that stays hanging after it, and how close the puffs are. In radians. */
+const SPEED = 2.6, TRAIL = 0.4, GAS = 1.62, PUFF = 0.075;
 const PLANE: [number, number][] = [[12, 0], [2.2, 1.5], [-1.6, 7.2], [-3.8, 7.2], [-0.6, 1.7], [-7.4, 2.6], [-8.6, 1.2], [-3.2, 0], [-8.6, -1.2], [-7.4, -2.6], [-0.6, -1.7], [-3.8, -7.2], [-1.6, -7.2], [2.2, -1.5]];
 type Pen = CanvasRenderingContext2D;
 const planePath = (g: Pen) => { g.beginPath(); PLANE.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); };
@@ -77,8 +115,10 @@ export function makeSplash({ React, useStore, themeOf, headingFont, prepare }: S
       // Kept here, because one last frame can come after the screen has closed.
       const nameEl = word.current!, lettersEl = letters.current!, ruleEl = rule.current!, tagEl = tag.current!;
       let w = 0, h = 0, name = { left: 0, right: 0, mid: 0 };
+      /** A phone that can't keep up gets half the gas and a softer picture, so the planes keep flying smoothly. */
+      let light = false, slow = 0, last = 0;
       const measure = () => {
-        const ratio = Math.min(2, window.devicePixelRatio || 1);
+        const ratio = Math.min(light ? 1 : 2, window.devicePixelRatio || 1);
         w = box.clientWidth; h = box.clientHeight;
         for (const pen of [g, f]) {
           pen.canvas.width = Math.max(1, Math.round(w * ratio)); pen.canvas.height = Math.max(1, Math.round(h * ratio));
@@ -90,22 +130,63 @@ export function makeSplash({ React, useStore, themeOf, headingFont, prepare }: S
       const watch = new ResizeObserver(measure);
       watch.observe(box);
       watch.observe(nameEl); // the font can arrive later
+      /** The soft colors behind everything. Painted small and then stretched: nobody can tell, and it is far less work. */
+      const back = document.createElement('canvas').getContext('2d')!;
+      /** Gas is soft, so it is painted at half size on a sheet of its own and laid over the picture in one go. */
+      const sheet = document.createElement('canvas').getContext('2d')!, FINE = 0.5;
+      const onSheet = (x: number, y: number, wide: number, high: number, puffs: (puff: (color: string, shape: number, px: number, py: number, size: number, turn: number, alpha: number) => void) => void) => {
+        const sw = Math.ceil(wide * FINE), sh = Math.ceil(high * FINE);
+        if (sheet.canvas.width < sw || sheet.canvas.height < sh) { sheet.canvas.width = Math.max(sheet.canvas.width, sw); sheet.canvas.height = Math.max(sheet.canvas.height, sh); }
+        sheet.setTransform(1, 0, 0, 1, 0, 0); sheet.globalCompositeOperation = 'source-over'; sheet.clearRect(0, 0, sw, sh); sheet.globalCompositeOperation = 'lighter';
+        puffs((color, shape, px, py, size, turn, alpha) => {
+          if (alpha < 0.015) return;
+          const a = Math.cos(turn) * FINE, b = Math.sin(turn) * FINE;
+          sheet.setTransform(a, b, -b, a, (px - x) * FINE, (py - y) * FINE);
+          sheet.globalAlpha = Math.min(1, alpha);
+          sheet.drawImage(puffOf(color, shape), -size / 2, -size / 2, size, size);
+        });
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = 1;
+        g.drawImage(sheet.canvas, 0, 0, sw, sh, x, y, sw / FINE, sh / FINE);
+        g.globalCompositeOperation = 'source-over';
+      };
       // A little different every time you open the app.
       const falling = [300, 1250, 2050, 2600].map((at, i) => ({ at: at + Math.random() * 250, x: [0.5, 0.95, 0.35, 0.8][i] + Math.random() * 0.15, y: [0.04, 0.1, 0.03, 0.78][i] + Math.random() * 0.06, long: 90 + Math.random() * 60 }));
 
       const drawSky = (ms: number, k: number, now: number) => {
-        const c = paint.current, back = g.createRadialGradient(w * 0.5, h * 0.36, Math.min(w, h) * 0.05, w * 0.5, h * 0.42, Math.max(w, h) * 0.78);
-        back.addColorStop(0, c.sky[0]); back.addColorStop(0.42, c.sky[1]); back.addColorStop(1, c.sky[2]);
-        g.globalAlpha = 1; g.fillStyle = back; g.fillRect(0, 0, w, h);
+        const c = paint.current, small = 1 / 10, bw = Math.max(1, Math.round(w * small)), bh = Math.max(1, Math.round(h * small));
+        if (back.canvas.width !== bw || back.canvas.height !== bh) { back.canvas.width = bw; back.canvas.height = bh; }
+        back.setTransform(bw / w, 0, 0, bh / h, 0, 0);
+        const night = back.createRadialGradient(w * 0.5, h * 0.36, Math.min(w, h) * 0.05, w * 0.5, h * 0.42, Math.max(w, h) * 0.78);
+        night.addColorStop(0, c.sky[0]); night.addColorStop(0.42, c.sky[1]); night.addColorStop(1, c.sky[2]);
+        back.globalCompositeOperation = 'source-over'; back.globalAlpha = 1; back.fillStyle = night; back.fillRect(0, 0, w, h);
         const show = out(k / 0.22), gone = calm ? 0 : ms / 1000;
+        // Clouds of color far behind everything. They breathe along.
+        const heart = calm ? 0.35 : beatAt(ms), wide = Math.max(w, h);
+        back.globalCompositeOperation = 'lighter';
+        [[0.18, 0.2, 0.95, c.halo], [0.86, 0.3, 0.8, c.tracks[3]], [0.3, 0.86, 0.9, c.glow], [0.9, 0.84, 0.75, c.main]].forEach(([u, v, size, color], i) => {
+          const big = wide * (size as number) * (0.94 + 0.08 * heart), x = (u as number) * w + Math.sin(gone * 0.5 + i * 2) * 14, y = (v as number) * h + Math.cos(gone * 0.4 + i) * 14;
+          back.globalAlpha = show * (0.075 + 0.05 * heart);
+          back.drawImage(puffOf(color as string, i), x - big / 2, y - big / 2, big, big);
+        });
+        g.globalAlpha = 1; g.globalCompositeOperation = 'copy'; g.drawImage(back.canvas, 0, 0, w, h); g.globalCompositeOperation = 'lighter';
+        // The beat starts at the globe and reaches the stars one after another.
+        const tints = ['#FFFFFF', c.main, c.glow, c.tracks[3]];
         for (const s of STARS) {
           const x = (((s.u * w - gone * s.drift) % w) + w) % w, y = (s.v * h + gone * s.drift * 0.35) % h;
-          const quiet = y > h * 0.6 && y < h * 0.84 ? 0.32 : 1; // behind the name
-          g.globalAlpha = show * s.a * (0.55 + 0.45 * Math.sin(now / 320 + s.p)) * quiet;
-          g.fillStyle = s.spark ? '#E7F4FF' : '#F2F5FF';
-          g.beginPath(); g.arc(x, y, s.r, 0, Math.PI * 2); g.fill();
-          if (s.spark) { g.strokeStyle = '#F7FBFF'; g.lineWidth = 0.6; g.beginPath(); g.moveTo(x - 3.2, y); g.lineTo(x + 3.2, y); g.moveTo(x, y - 3.2); g.lineTo(x, y + 3.2); g.stroke(); }
+          const quiet = y > h * 0.6 && y < h * 0.84 ? 0.4 : 1; // behind the name
+          const lit = calm ? 0.35 : beatAt(ms - Math.hypot(x - w / 2, y - h * 0.4) * 1.25), slow = 0.5 + 0.5 * Math.sin(ms / 620 + s.p);
+          const halo = s.r * (5 + 11 * lit), shine = show * quiet * Math.min(1, s.a * (0.12 + 0.9 * lit));
+          g.globalAlpha = shine;
+          if (shine > (light ? 0.2 : 0.05)) g.drawImage(glowOf(tints[s.tint]), x - halo, y - halo, halo * 2, halo * 2);
+          g.globalAlpha = show * quiet * Math.min(1, s.a * (0.28 + 0.3 * slow + 1.1 * lit));
+          g.fillStyle = '#F4F8FF';
+          g.beginPath(); g.arc(x, y, s.r * (1 + 0.55 * lit), 0, Math.PI * 2); g.fill();
+          if (s.spark) {
+            const ray = 3 + 9 * lit;
+            g.strokeStyle = '#F7FBFF'; g.lineWidth = 0.7; g.beginPath(); g.moveTo(x - ray, y); g.lineTo(x + ray, y); g.moveTo(x, y - ray); g.lineTo(x, y + ray); g.stroke();
+          }
         }
+        g.globalCompositeOperation = 'source-over';
         if (calm) return;
         for (const s of falling) {
           const q = (ms - s.at) / 620;
@@ -126,7 +207,22 @@ export function makeSplash({ React, useStore, themeOf, headingFont, prepare }: S
           const s = Math.sin(a), q = Math.cos(a), x = Math.sin(e.side) * q, o = Math.cos(e.climb), u = Math.sin(e.climb);
           return { x: (x * o - s * u) * r, y: -(x * u + s * o) * r, z: Math.cos(e.side) * q };
         };
+        /** Gas stays where the plane was. It swells, curls away from the path and thins out. */
+        const gas = (near: boolean) => onSheet(-r * 1.4, -r * 1.4, r * 2.8, r * 2.8, (puff) => {
+          for (const e of TRACKS) {
+            const a = e.phase + time * SPEED, last = Math.floor(a / PUFF);
+            for (let i = last; i > last - GAS / PUFF; i--) {
+              if (light && i % 2) continue;
+              const age = (a - i * PUFF) / GAS, p = on(e, i * PUFF);
+              if (age <= 0.02 || age >= 1 || p.z >= 0 !== near) continue;
+              const id = i + 1 + e.lane * 401, curl = noise(id, 12.9898) * 6.28 + age * 2.2, off = age * (4 + 15 * noise(id, 78.233)), lift = 1 + 0.07 * age;
+              puff(c.tracks[e.color], id & 3, p.x * lift + Math.cos(curl) * off, p.y * lift + Math.sin(curl) * off, (9 + 50 * Math.sqrt(age)) * (r / 133), curl,
+                show * (near ? 0.9 : 0.56) * (light ? 1.5 : 1) * Math.min(1, age * 9) * (1 - age) ** 1.25 * (1 - 0.74 * (p.y / r) ** 6)); // less where all paths cross
+            }
+          }
+        });
         const planes = (near: boolean) => {
+          gas(near);
           for (const e of TRACKS) {
             const a = e.phase + time * SPEED, color = c.tracks[e.color];
             g.lineCap = 'round'; g.strokeStyle = color; g.shadowBlur = 0;
@@ -149,6 +245,16 @@ export function makeSplash({ React, useStore, themeOf, headingFont, prepare }: S
         };
         const ball = () => { g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); };
         g.save(); g.translate(w / 2, h * 0.4); g.scale(0.55 + 0.45 * show, 0.55 + 0.45 * show);
+        const heart = calm ? 0.35 : beatAt(ms);
+        // The beat leaves the globe as a ring of light.
+        if (!calm) for (const late of [0, BEAT]) {
+          const q = ((ms % BEAT) + late) / 1500;
+          if (q >= 1 || ms < late) continue;
+          g.globalAlpha = show * 0.3 * Math.min(1, q * 7) * (1 - q) ** 2; g.strokeStyle = c.halo; g.lineWidth = 1 + 2.5 * (1 - q);
+          g.beginPath(); g.arc(0, 0, r * (1 + q * 1.5), 0, Math.PI * 2); g.stroke();
+        }
+        const aura = r * (1.5 + 0.22 * heart);
+        g.globalCompositeOperation = 'lighter'; g.globalAlpha = show * (0.3 + 0.4 * heart); g.drawImage(glowOf(c.halo), -aura, -aura, aura * 2, aura * 2); g.globalCompositeOperation = 'source-over';
         planes(false);
         g.globalAlpha = show; g.shadowColor = `${c.halo}99`; g.shadowBlur = 32; g.fillStyle = c.globe; ball(); g.fill(); g.shadowBlur = 0;
         g.save(); ball(); g.clip();
@@ -180,6 +286,15 @@ export function makeSplash({ React, useStore, themeOf, headingFont, prepare }: S
         ruleEl.style.transform = `scaleX(${calm ? 1 : out((ms - LAST + 250) / 500)})`;
         tagEl.style.opacity = String(calm ? 1 : out((ms - LAST + 50) / 500));
         if (calm || ms < LEAVES || ms > GONE + 500) return;
+        // Gas of the big plane, in all the colors of the small ones.
+        onSheet(0, name.mid - h * 0.2 - 70, w, h * 0.2 + 150, (puff) => {
+          for (let i = 0; i < 46; i++) {
+            const born = LEAVES + (i / 46) * (GONE - LEAVES), age = (ms - born) / 950;
+            if (age <= 0.01 || age >= 1 || (light && i % 2)) continue;
+            const at = route(born), curl = noise(i + 1, 4.137) * 6.28 + age * 1.8, off = age * (6 + 20 * noise(i + 1, 9.73));
+            puff(i % 3 ? c.main : c.tracks[i % 6], i & 3, at.x - age * 10 + Math.cos(curl) * off, at.y + Math.sin(curl) * off, 18 + 104 * Math.sqrt(age), curl, 0.62 * Math.min(1, age * 10) * (1 - age) ** 1.4);
+          }
+        });
         // The trail lies behind the letters. Short pieces without overlap, so it stays one smooth line.
         const n = 60, long = 560;
         g.lineCap = 'butt';
@@ -209,6 +324,9 @@ export function makeSplash({ React, useStore, themeOf, headingFont, prepare }: S
       const start = performance.now();
       let frame = 0;
       const draw = (now: number) => {
+        if (last && now - last > 21) slow++; else if (slow) slow -= 0.5;
+        if (slow > 4 && !light) { light = true; measure(); }
+        last = now;
         const ms = Math.max(0, now - start), k = calm ? 1 : ms / LENGTH;
         drawSky(ms, k, now); drawGlobe(ms, k); drawName(ms);
         frame = requestAnimationFrame(draw);
