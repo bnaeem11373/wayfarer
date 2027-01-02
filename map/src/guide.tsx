@@ -7,7 +7,8 @@ type Who = 'out' | 'guest' | 'member';
 type InstallPrompt = Event & { prompt(): Promise<void>; userChoice: Promise<{ outcome: string }> };
 interface Deps { React: typeof ReactTypes; headingFont: string; sound(name: string): void }
 
-const SEEN = 'wf-install-hint', OPEN = 'wf-guide', CHANGED = 'wf-install';
+// Its own mark, so people who closed the old home screen page (wf-install-hint) get this one once too.
+const SEEN = 'wf-guide-seen', OPEN = 'wf-guide', CHANGED = 'wf-install';
 const ICON = {
   share: ['M12 2v13', 'm16 6-4-4-4 4', 'M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8'], box: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M8 12h8', 'M12 8v8'],
   plus: ['M5 12h14', 'M12 5v14'], menu: ['M12 5h.01', 'M12 12h.01', 'M12 19h.01'], close: ['M18 6 6 18', 'm6 6 12 12'],
