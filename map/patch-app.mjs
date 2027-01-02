@@ -539,3 +539,29 @@ export const patchLegal = (code) => {
       `(0,L.jsxs)(\`div\`,{style:{textAlign:\`center\`,fontSize:12,lineHeight:1.4,color:t2.muted},children:[\`By continuing you agree to the \`,${link('terms', 'terms')},\` and the \`,${link('privacy', 'privacy policy')},\`. You must be 13 or older.\`]})`],
   ]);
 };
+/**
+ * The home screen guide. It used to be the last welcome page, with a picture that covered its own button. Now it comes
+ * before the sign-in page, because an iPhone keeps the home screen app apart from Safari, and the account menu opens it again.
+ */
+export const patchGuide = (code, file) => {
+  const again = newest(code, 'guide', file);
+  if (again) return again;
+  const from = code.indexOf('var On=new URL(`install-ios-'), to = code.indexOf('var Fn=[{title:`This passport is empty`');
+  if (from < 0 || to < from) throw new Error('The App file does not have the old home screen page');
+  let c = code.slice(0, from) + code.slice(to);
+  const last = c.indexOf('if(a2)return(0,L.jsxs)(`div`', c.indexOf('function In({t:e3})')), then = c.indexOf('let v2=Fn[r2];', last);
+  if (last < 0 || then < last) throw new Error('The welcome pages do not end with the home screen page');
+  c = c.slice(0, last) + c.slice(then);
+  c = swapAll(c, 'The App file', [
+    ['i2(r2+1):jn()&&!Mn()?o2(true):m2()},g2=()=>{!a2&&jn()&&!Mn()?o2(true):(Nn(),m2())}', 'i2(r2+1):m2()},g2=()=>m2()'],
+    ['let t2=n(),[r2,i2]=(0,I.useState)(0),[a2,o2]=(0,I.useState)(false),[s2,c2]=(0,I.useState)(``),[l2,u2]=(0,I.useState)(``),[d2,p2]=(0,I.useState)(false),m2=()=>y(', 'let t2=n(),[r2,i2]=(0,I.useState)(0),[s2,c2]=(0,I.useState)(``),[l2,u2]=(0,I.useState)(``),[d2,p2]=(0,I.useState)(false),m2=()=>y('],
+    ['children:r2<Fn.length-1||jn()&&!Mn()?`Next`', 'children:r2<Fn.length-1?`Next`'],
+    ['if(!e3.user)return ae2((0,L.jsx)($e,{}))', 'if(!e3.user)return ae2((0,L.jsxs)(L.Fragment,{children:[(0,L.jsx)($e,{}),(0,L.jsx)(__guide.Guide,{t:t2,who:`out`,wait:!!(o2||m2)})]}))'],
+    ['(0,L.jsx)(S,{s:18}),`Settings`]}),', '(0,L.jsx)(S,{s:18}),`Settings`]}),__guide.canAdd()&&(0,L.jsxs)(`button`,{role:`menuitem`,style:{...p2,borderTop:`1px solid ${e3.line}`},onClick:()=>f2(__guide.open),children:[m2((0,L.jsx)(`path`,{d:`M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 12h8M12 8v8`})),`Add to Home Screen`]}),'],
+  ]);
+  const old = 'e3.onboarded&&(0,L.jsx)(Pn,{t:t2})';
+  if (c.split(old).length !== 3) throw new Error('The App file does not show the old home screen page in two places');
+  c = c.replaceAll(old, '(0,L.jsx)(__guide.Guide,{t:t2,who:e3.user.email===l.email?`guest`:`member`,wait:!e3.onboarded})');
+  if (/\b(jn|Mn|Nn|Pn|An|On|kn)\(\)|\(Pn,/.test(c)) throw new Error('Something still uses the old home screen page');
+  return `import{makeGuide as __makeGuide}from"./${file}";${c};var __guide=__makeGuide({React:I,headingFont:f,sound:P});`;
+};

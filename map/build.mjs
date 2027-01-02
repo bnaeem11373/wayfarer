@@ -7,13 +7,13 @@ import { build, transform } from 'esbuild';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { patchAccounts, patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchDeletePage, patchEditButton, patchEditPage, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchFriendHome, patchHandles, patchHome, patchHomeList, patchLandmarkList, patchLandmarks, patchPins, patchRing, patchLandmarkSpots, patchLegal, patchBlocks, patchSafeCloud, patchSafety, patchMe, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
+import { patchAccounts, patchApp, patchBackend, patchCalendar, patchCloud, patchCovers, patchDeletePage, patchEditButton, patchEditPage, patchExport, patchFeed, patchFeedWords, patchFriends, patchGames, patchFriendHome, patchGuide, patchHandles, patchHome, patchHomeList, patchLandmarkList, patchLandmarks, patchPins, patchRing, patchLandmarkSpots, patchLegal, patchBlocks, patchSafeCloud, patchSafety, patchMe, patchNewStamp, patchPages, patchPassport, patchPasswords, patchPlaces, patchProfile, patchSocialView, patchSplash, patchStamps, patchStats, patchSaveTrip, patchStore, patchTripStatus, updateApp } from './patch-app.mjs';
 
 const here = import.meta.dirname;
 const site = path.join(here, '..');
 const at = process.argv.indexOf('--out');
 const out = at > 0 ? path.resolve(process.argv[at + 1]) : site;
-const SITE_FILES = /^(assets|map-data|[^/]+\.(html|js|txt|svg|png|jpg)|\.nojekyll)$/;
+const SITE_FILES = /^(assets|map-data|[^/]+\.(html|js|txt|svg|png|jpg|webmanifest)|\.nojekyll)$/;
 if (out !== site) {
   fs.rmSync(path.join(out, 'assets'), { recursive: true, force: true });
   fs.mkdirSync(out, { recursive: true });
@@ -25,8 +25,8 @@ const hash = (...parts) => createHash('sha256').update(parts.join('\0')).digest(
 const list = () => fs.readdirSync(assets);
 
 // 1. Files made here
-const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts', 'photo-links': 'photo-links.ts', social: 'social.tsx', landmarks: 'landmarks.ts', home: 'home.ts', me: 'me.tsx', safety: 'safety.tsx' };
-const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|photo-links|social|landmarks|home|me|safety|chunk)-/.test(f));
+const ENTRIES = { 'map-screen': 'MapScreen.tsx', covers: 'covers.tsx', splash: 'splash.tsx', games: 'games.tsx', parts: 'parts.tsx', stats: 'stats.ts', countries: 'countries.ts', 'photo-links': 'photo-links.ts', social: 'social.tsx', landmarks: 'landmarks.ts', home: 'home.ts', me: 'me.tsx', safety: 'safety.tsx', guide: 'guide.tsx' };
+const oldMap = list().filter((f) => /^(map-screen|worldmap|map-worker|covers|splash|games|parts|stats|countries|us-shapes|photo-links|social|landmarks|home|me|safety|guide|chunk)-/.test(f));
 const libDir = path.join(here, 'node_modules/maplibre-gl');
 const worker = (await transform(fs.readFileSync(path.join(libDir, 'dist/maplibre-gl-worker.mjs'), 'utf8'), { minify: true, target: 'es2022', format: 'esm', legalComments: 'inline' })).code;
 const workerFile = `map-worker-${hash(worker)}.js`;
@@ -54,7 +54,7 @@ const changed = {
   [appFile]: async (app) => {
     app = patchSplash(app, made.splash);
     app = /map-screen-\w+\.js/.test(app) ? await updateApp(app, made['map-screen'], fileOf('cloud')) : await patchApp(app, made['map-screen'], fileOf('cloud'));
-    return patchLegal(patchDeletePage(patchMe(patchEditButton(patchLandmarkSpots(patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links'])), made.landmarks)), made.me)));
+    return patchGuide(patchLegal(patchDeletePage(patchMe(patchEditButton(patchLandmarkSpots(patchFeedWords(patchExport(patchPasswords(patchNewStamp(await patchProfile(app, made.parts, made.stats), made.parts)), made['photo-links'])), made.landmarks)), made.me))), made.guide);
   },
   [fileOf('FlipBook')]: async (c) => patchPins(patchRing(patchEditPage(patchPages(await patchCovers(c, made.covers))))),
   [fileOf('PassportView')]: (c) => patchPassport(c, made.parts),
