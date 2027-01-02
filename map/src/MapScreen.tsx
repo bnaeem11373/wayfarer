@@ -19,11 +19,12 @@ interface Country { code: string; name: string; continent: string }
 interface Friend { handle: string; name: string; visited: number; countries?: string[] }
 interface AppState {
   theme: string; visited: string[]; wish: string[]; landmarks?: string[]; states?: string[]; stampOrder?: string[]; friends: Friend[];
-  trips?: Record<string, Trip[]>; settings?: { units?: string }; profile?: { home?: string; homeAdded?: string }; visitedAt?: Record<string, number>; user?: { handle?: string } | null;
+  trips?: Record<string, Trip[]>; settings?: { units?: string }; profile?: { home?: string; homeAdded?: string }; visitedAt?: Record<string, number>; user?: { handle?: string; email?: string } | null;
 }
 /** What the card under the map is about: a country, or a state or city inside it. */
 interface Picked { code: string; name: string; state?: string; city?: { name: string; lon: number; lat: number } }
 type Component = ReactTypes.ComponentType<any>;
+const GUEST = 'guest@wayfarer.app';
 
 export interface MapScreenDeps {
   React: typeof ReactTypes;
@@ -48,6 +49,8 @@ export interface MapScreenDeps {
   daily: { closeExpired(): boolean; read(): any; modeNames: Record<string, string> };
   /** Asks the server if the person who is signed in owns the app. */
   isOwner(): Promise<boolean>;
+  /** Leaves the guest account and shows the page to sign up. The guest map stays on the phone. */
+  signUp(): void;
   /** True once when another screen asked for the country search to open. */
   takeFindRequest(): boolean;
   sound(name: string): void;
@@ -93,6 +96,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
     const [route, setRoute] = useState<Stop[] | null>(null);
     const [plan, setPlan] = useState<Plan | null>(null);
     const [film, setFilm] = useState<{ title: string; dates: boolean; end: Stop; home?: string }>({ title: '', dates: false, end: { key: '', month: '' } });
+    const [locked, setLocked] = useState(false);
     const [message, setMessage] = useState('');
     const [query, setQuery] = useState('');
     const [cities, setCities] = useState<City[]>([]);
@@ -234,6 +238,13 @@ export function makeMapScreen(deps: MapScreenDeps) {
       else await deps.places.saveTripAt(code, index, { ...trip, cities });
       sound('tap');
     };
+    const guest = state.user?.email === GUEST;
+    useEffect(() => {
+      if (!locked) return;
+      const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setLocked(false); };
+      window.addEventListener('keydown', key);
+      return () => window.removeEventListener('keydown', key);
+    }, [locked]);
     const [owner, setOwner] = useState(false), handle = state.user?.handle;
     useEffect(() => setOwner(false), [handle]);
     // Asked when the replay opens, so that the map itself never waits for it.
@@ -247,6 +258,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
     const visits = useMemo(() => visitsOf(state), [state.visited, state.stampOrder, state.visitedAt, state.profile, allTrips]);
     const openRoute = () => {
       sound('tap');
+      if (guest) { setFriendsOpen(false); setMessage(''); setLocked(true); return; } // the replay is for people with an account
       if (!visits.length) { setFriendsOpen(false); setMessage('Mark a country as traveled first. Then watch your trips fly by.'); return; }
       setPicked(null); setPinId(null); setFound(null); setFriendId(null); setFriendsOpen(false); setQuery(''); setRoute(null); setPlan(readPlan(who));
     };
@@ -256,7 +268,7 @@ export function makeMapScreen(deps: MapScreenDeps) {
       if (next.homeAt !== plan?.homeAt) deps.setStore((s) => ({ ...s })); // home counts as traveled
     };
     const startReplay = async () => {
-      if (!plan) return;
+      if (!plan || guest) return;
       sound('tap');
       const homeStop = home && (await stopAt(home, '', deps.knownCities, BASE) ?? { key: home.key, month: '' });
       const stops = await stopsOf(inOrder(allVisits(visits, plan, home, owner), plan.order).filter((v) => !plan.off.includes(v.id)), homeStop, { takeoff: plan.home, back: plan.back }, deps.knownCities, BASE);
@@ -295,6 +307,22 @@ export function makeMapScreen(deps: MapScreenDeps) {
     return (
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0, position: 'relative' }}>
         {plan && <RoutePlanner t={t} visits={visits} plan={plan} home={home} anywhere={owner} spots={spots} countries={deps.countries} states={states} findCities={(q) => findCities(q, BASE, 2000)} nameOf={nameOf} sound={sound} headingFont={deps.headingFont} onChange={changePlan} onStart={startReplay} onClose={() => setPlan(null)} />}
+        {locked && (
+          <div onClick={() => setLocked(false)} style={{ position: 'absolute', inset: 0, zIndex: 30, display: 'grid', placeItems: 'center', padding: 20, background: `color-mix(in srgb, ${t.bg} 82%, transparent)` }}>
+            <div role="dialog" aria-modal="true" aria-labelledby="wf-locked" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 340, boxSizing: 'border-box', padding: '22px 20px 12px', borderRadius: 20, border: `1px solid ${t.line}`, background: t.surface, color: t.ink, textAlign: 'center', boxShadow: '0 18px 44px rgba(0,0,0,.4)' }}>
+              <svg width="148" height="62" viewBox="0 0 148 62" fill="none" aria-hidden="true" style={{ display: 'block', margin: '0 auto' }}>
+                <path d="M8 52C34 8 104 2 138 30" stroke={t.visited} strokeWidth="2.2" strokeLinecap="round" strokeDasharray="1 7" />
+                <circle cx="8" cy="52" r="4.5" fill={t.visited} /><circle cx="138" cy="30" r="4.5" fill={t.wish} />
+                <rect x="55" y="15" width="38" height="38" rx="12" fill={t.accent} />
+                <path d="M68 33v-4a6 6 0 0 1 12 0v4" stroke={t.accentInk} strokeWidth="2.2" strokeLinecap="round" /><rect x="65.5" y="33" width="17" height="12" rx="3" fill={t.accentInk} />
+              </svg>
+              <h2 id="wf-locked" style={{ margin: '10px 0 6px', fontFamily: deps.headingFont, fontSize: 21, lineHeight: '26px', fontWeight: 800 }}>Replays need an account</h2>
+              <p style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.45, color: t.muted, textWrap: 'balance' }}>Sign up for free and turn your trips into a video. Your new account starts with an empty map. The guest map stays on this device.</p>
+              <button autoFocus onClick={() => { sound('tap'); deps.signUp(); }} style={{ width: '100%', minHeight: 48, borderRadius: 14, border: 0, background: t.accent, color: t.accentInk, fontSize: 16, fontWeight: 700, cursor: 'pointer' }}>Sign up or log in</button>
+              <button onClick={() => { sound('tap'); setLocked(false); }} style={{ width: '100%', minHeight: 44, marginTop: 4, border: 0, background: 'none', color: t.ink, fontSize: 15, fontWeight: 600, cursor: 'pointer' }}>Not now</button>
+            </div>
+          </div>
+        )}
         {tripFor && <TripSheet code={tripFor} onClose={() => setTripFor(null)} />}
 
         {!route && <><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '4px 16px 8px' }}>
@@ -381,8 +409,10 @@ export function makeMapScreen(deps: MapScreenDeps) {
 
           <div style={{ position: 'absolute', left: 12, top: 10, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 6, zIndex: 4 }}>
             <button onClick={openRoute} style={pill(false)}>
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" /></svg>
-              Replay trips
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">{guest
+                ? <><rect x="4.5" y="10.5" width="15" height="10.5" rx="2.5" /><path d="M8 11V7.5a4 4 0 0 1 8 0V11" fill="none" stroke="currentColor" strokeWidth="2.2" /></>
+                : <path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.8l-12-7.5A1 1 0 0 0 7 4.5z" />}</svg>
+              Replay trips{guest && <span style={hidden}>(needs an account)</span>}
             </button>
             <button onClick={() => { sound('tap'); if (theirs) { setFriendId(null); setHide({ you: false, both: false, them: false }); } else { setMessage(''); setFriendsOpen((v) => !v); } }}
               aria-expanded={friendsOpen} aria-label={theirs ? `Stop comparing with ${friendName}` : 'Friends on your map'} style={pill(!!theirs)}>

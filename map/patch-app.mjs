@@ -10,6 +10,7 @@ const depsWith = (cloudFile) => `{
   React: I, useStore: n, setStore: y, themeOf: v, countries: m, landmarkById: me, landmarkSpots: dn, tripsOf: r, tripSummary: x, knownCities: Pe, places: fe.places, friendName: d, saveFile: Ge,
   markCountry: (code, as) => fe.places.mark(code, as),
   daily: { closeExpired: rn, read: an, modeNames: Ht },
+  signUp: () => Qe(),
   takeFindRequest: () => { const wanted = ln; ln = !1; return wanted; },
   isOwner: async () => { const { n: cloud } = await import("./${cloudFile}"), { data: { session } } = await cloud.auth.getSession(); if (!session) return !1; const { data } = await cloud.auth.getUser(); return (data?.user ?? session.user).app_metadata?.owner === !0; },
   sound: P, headingFont: f, TripSheet: w, DailyChallenge: cn, LegendChip: pn, MarkButton: mn,
