@@ -479,3 +479,57 @@ export const patchDeletePage = (code) => (code.includes('Saap Seedhi') ? code : 
   ['children:`This can\'t be undone.`})', 'children:`This can\'t be undone. Your Saap Seedhi and Imposter accounts are not touched.`})'],
   ['and profile from your account and from this phone, then signs you out. You can', 'and profile from your account and from this phone, then signs you out. Saap Seedhi and Imposter accounts on the same login are kept, and the login is deleted with the last of them. You can'],
 ]));
+
+/**
+ * Privacy and safety. Friends and handles come from functions that only answer what the app shows,
+ * names and notes of friends go through the word filter, and there is report and block.
+ * The server side is in server/supabase/migrations/0006_safety.sql.
+ */
+export const patchSafeCloud = (code) => {
+  if (code.includes('blockCloud')) return code;
+  const words = code.match(/from"(\.\/moderation-[\w-]+\.js)"/)?.[1];
+  if (!words) throw new Error('The account file does not use the word filter');
+  return `import{t as __words}from"${words}";${swapAll(code, 'The account file', [
+    ['removeFriendCloud:()=>xo,', 'removeFriendCloud:()=>xo,blockCloud:()=>__block,unblockCloud:()=>__unblock,blockedCloud:()=>__blocked,'],
+    ['(await Q.from(`atlases`).select(`user_id, data`).in(`user_id`,n)).data??[]', '(await Q.rpc(`safarpolis_friend_atlases`)).data??[]'],
+    ['l=r?.name??`Traveler`;if(n.status===`pending`', 'l=__clean(r?.name??`Traveler`);if(n.status===`pending`'],
+    ['m=d?.trips&&typeof d.trips==`object`?d.trips:{},h=d?.profile&&typeof d.profile==`object`?d.profile:{},', 'm=__cleanTrips(d?.trips),h=d?.profile&&typeof d.profile==`object`?{...d.profile,bio:__clean(d.profile.bio),passportNote:__clean(d.profile.passportNote)}:{},'],
+    ['name:t?.name??`A traveler`}', 'name:__clean(t?.name??`A traveler`)}'],
+    ['r=await Q.from(`profiles`).select(`user_id, handle, name`).eq(`handle`,t).maybeSingle();', 'r=await Q.rpc(`safarpolis_find`,{their_handle:t}).maybeSingle();'],
+    ['let n=await co();if(!n)throw Error(`Log in first.`);', 'let n=await co();if(!n)throw Error(`Log in first.`);__polite(t);'],
+    ['async function eo(e,t,n,r){', 'async function eo(e,t,n,r){__polite(r);__polite(e);'],
+    ['async function xo(e){', 'var __clean=e=>typeof e==`string`?__words(e).text:e,__cleanTrips=e=>e&&typeof e==`object`?Object.fromEntries(Object.entries(e).map(([e,t])=>[e,Array.isArray(t)?t.map(e=>({...e,notes:__clean(e?.notes)})):t])):{},__polite=e=>{if(__words(String(e??``)).filtered)throw Error(`Please pick a different name or handle. Your friends will see it.`)};async function __block(e){$((await Q.rpc(`safarpolis_block`,{their_handle:e})).error),await vo()}async function __unblock(e){$((await Q.rpc(`safarpolis_unblock`,{their_handle:e})).error)}async function __blocked(){let e=await Q.rpc(`safarpolis_blocked`);return $(e.error),(e.data??[]).map(e=>({handle:e.handle,first:__clean(e.name).split(` `)[0]||e.handle}))}async function xo(e){'],
+  ])}`;
+};
+/** The list of blocked people in Settings is the one on the server, unless you play as a guest. */
+export const patchBlocks = (code, cloudFile) => {
+  if (code.includes('blockCloud')) return code;
+  const online = (name, args) => `{let e9=n().user;if(e9&&e9.email!==\`guest@wayfarer.app\`)return(await import("./${cloudFile}")).c.${name}(${args})}`;
+  return swapAll(code, 'The data file', [
+    ['async block(e2,t2){', `async block(e2,t2){${online('blockCloud', 'e2')}`],
+    ['async unblock(e2){', `async unblock(e2){${online('unblockCloud', 'e2')}`],
+    ['async blocked(){', `async blocked(){${online('blockedCloud', '')}`],
+  ]);
+};
+export const patchSafety = (code, file) => newest(code, 'safety', file) ?? `import{makeSafety as __makeSafety}from"./${file}";${swapAll(code, 'The friends file', [
+  ['children:`Remove friend`})]}),x2&&', 'children:`Remove friend`})]}),(0,B.jsx)(__Safety,{t:s2,friend:e2,onBack:n2}),x2&&'],
+  ['function re({friend:e2,onBack:n2}){', 'var __Safety=__makeSafety({React:z,cloud:__cloud});function re({friend:e2,onBack:n2}){'],
+])}`;
+/** The policy and the terms are one page each, for the app, the website and the stores. */
+export const patchLegal = (code) => {
+  if (code.includes('./terms.html')) return code;
+  const cut = (c, from, to, put) => { const a = c.indexOf(from), b = c.indexOf(to, a); if (a < 0 || b < 0) throw new Error(`The App file does not have: ${from}`); return c.slice(0, a) + put + c.slice(b + to.length); };
+  let c = cut(code, 'Ke={privacy:{title:', 'latest version.`]]}}', 'Ke={}');
+  c = cut(c, '(0,L.jsxs)(`div`,{style:{borderTop:`1px solid ${r2.line}`,paddingTop:12},children:[(0,L.jsxs)(`div`,{style:{display:`flex`,alignItems:`center`,gap:8,color:r2.ink,fontWeight:600,marginBottom:6,fontSize:14},children:[(0,L.jsx)(T,{s:16}),` GitHub repository`', ':`Not linked`})]}),', '');
+  const link = (page, name) => `(0,L.jsx)(\`a\`,{href:\`./${page}.html\`,style:{color:\`inherit\`,textDecoration:\`underline\`},children:\`${name}\`})`;
+  return swapAll(c, 'The App file', [
+    ['if(l2===`privacy`||l2===`terms`)return(0,L.jsx)(Ye,{t:r2,kind:l2,onBack:()=>u2(`about`)});', ''],
+    ['(0,L.jsx)(`button`,{onClick:()=>u2(`privacy`),style:tt(r2),children:`Privacy policy`}),(0,L.jsx)(`button`,{onClick:()=>u2(`terms`),style:tt(r2),children:`Terms of use`})',
+      '(0,L.jsx)(`button`,{onClick:()=>window.open(`./privacy.html`),style:tt(r2),children:`Privacy policy`}),(0,L.jsx)(`button`,{onClick:()=>window.open(`./terms.html`),style:tt(r2),children:`Terms of use`}),(0,L.jsx)(`button`,{onClick:()=>window.open(`./support.html`),style:tt(r2),children:`Help and contact`})'],
+    ['`Version, privacy policy, terms`', '`Version, privacy policy, terms, help`'],
+    ['`Export, reset, GitHub, delete account`', '`Export, reset, delete account`'],
+    ['You won\'t see posts or comments from people you block. They aren\'t told.', 'People you block can\'t find or add you, see your trips and photos, or play you. They aren\'t told.'],
+    ['(0,L.jsx)(`a`,{href:`./privacy.html`,style:{textAlign:`center`,fontSize:12,color:t2.muted,textDecoration:`none`},children:`Privacy policy`})',
+      `(0,L.jsxs)(\`div\`,{style:{textAlign:\`center\`,fontSize:12,lineHeight:1.4,color:t2.muted},children:[\`By continuing you agree to the \`,${link('terms', 'terms')},\` and the \`,${link('privacy', 'privacy policy')},\`. You must be 13 or older.\`]})`],
+  ]);
+};

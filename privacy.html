@@ -1,40 +1,95 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Safarpolis privacy policy</title>
-  <style>
-    body { margin: 0; background: #0B1026; color: #E7EEF9; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    main { max-width: 640px; margin: 0 auto; padding: 28px 20px 48px; }
-    a { color: #8EB4FF; }
-    h1 { font-family: Georgia, serif; font-size: 32px; margin: 0 0 6px; }
-    h2 { font-size: 16px; margin: 22px 0 4px; }
-    p { margin: 0; color: #C5D0E0; }
-    .back { display: inline-block; margin-bottom: 18px; }
-  </style>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Privacy policy - Safarpolis</title>
+<meta name="description" content="How Safarpolis uses and protects your data." />
+<meta name="theme-color" content="#0B1026" />
+<link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+<style>
+:root{--bg:#0B1026;--fg:#E7EEF9;--mut:#C5D0E0;--link:#8EB4FF;--line:#26315C;--card:#131A38;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-wrap:break-word}
+main{max-width:660px;margin:0 auto;padding:calc(24px + env(safe-area-inset-top)) 20px 56px}
+a{color:var(--link)}
+h1{font-size:32px;line-height:1.15;margin:18px 0 6px}
+h2{font-size:19px;line-height:1.3;margin:32px 0 6px}
+p,ul,ol{margin:0 0 12px;color:var(--mut)}
+ul,ol{padding-inline-start:22px} li{margin:4px 0}
+b{color:var(--fg)}
+.table{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0 0 12px}
+table{border-collapse:collapse;width:100%;min-width:480px;font-size:14.5px;color:var(--mut)}
+th,td{text-align:start;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+tr:last-child td{border-bottom:0} th{color:var(--fg)} td:first-child{color:var(--fg);font-weight:600}
+footer{margin-top:36px;border-top:1px solid var(--line);padding-top:16px;color:var(--mut);font-size:14px}
+</style>
 </head>
 <body>
-  <main>
-    <a class="back" href="./">Back to Safarpolis</a>
-    <h1>Privacy policy</h1>
-    <p>Last updated January 1, 2027.</p>
-    <h2>Who we are</h2>
-    <p>Safarpolis is a personal travel log. An independent developer runs it. This page is the public policy for the website and the iPhone and Android apps built from it.</p>
-    <h2>What we store</h2>
-    <p>Your name, email, handle, and password. The password is stored by the login service, not as plain text. We also store your profile photo, bio, home country, passport note, passport photo, country of origin, citizenship, countries, wish list, cities, dates, nights, ratings, notes, landmarks, achievements, friends, hearts on postcards, game scores, and settings.</p>
-    <h2>Photos</h2>
-    <p>You can add up to 5 photos per country. They are stored on your account. Friends you add can open them. Other people cannot. The place a photo was taken is removed before it is uploaded.</p>
-    <h2>Where it lives</h2>
-    <p>Your account, trips, and photos are saved with Supabase so the same login works on a new phone. A copy stays on this phone so the app opens quickly. GitHub Pages only hosts the website files, not your private trips.</p>
-    <h2>What we don't do</h2>
-    <p>We do not sell your data, show ads, or track your location. You choose every place you log.</p>
-    <h2>Your control</h2>
-    <p>Export a copy from Settings. Delete account erases your trips, photos, and profile from your account and from this phone, then signs you out. Saap Seedhi and Imposter accounts on the same login are kept, and the login is deleted with the last of them. You can register the same email again as a new empty atlas.</p>
-    <h2>Children</h2>
-    <p>Safarpolis is not for anyone under 13.</p>
-    <h2>Contact</h2>
-    <p>Questions: <a href="https://github.com/bnaeem11373/wayfarer">github.com/bnaeem11373/wayfarer</a></p>
-  </main>
+<main>
+<a href="./">Back to Safarpolis</a>
+<h1>Privacy policy</h1>
+<p>Last updated January 2, 2027.</p>
+
+
+<h2>In short</h2><ul>
+<li>No ads, no tracking, and we never sell your data.</li>
+<li>You choose every place you log. We never ask for your location.</li>
+<li>Only friends you accept can see your trips and photos.</li>
+<li>You can export your data, and delete your account in the app.</li></ul>
+
+<h2>Who we are</h2><p>Safarpolis is a travel log: you mark the countries you have been to, keep your trips and photos, and share them with friends you choose. An independent developer runs it ("we"). This policy covers the website and any iPhone or Android app made from it. We decide how your data is used, so we are responsible for it.</p>
+<p>Write to us on <a href="https://github.com/bnaeem11373/wayfarer/issues">our contact page on GitHub</a>. That page is public, so give only your handle there and leave out private details. We then agree on a private way to talk.</p>
+
+<h2>What we use, why, and how long we keep it</h2><div class="table"><table>
+<tr><th>What</th><th>Why</th><th>How long</th></tr>
+<tr><td>Account: name, handle, email address, and a password or your Google sign-in</td><td>To log you in, and so friends can find you by your exact handle. Your password is stored scrambled, and we cannot read it.</td><td>Until you delete your account</td></tr>
+<tr><td>Profile, if you fill it in: photo, short bio, home country, passport note and photo, country of origin, citizenship, nickname</td><td>To draw your profile and your pretend passport. All of it is optional.</td><td>Until you change it or delete your account</td></tr>
+<tr><td>Travel log: countries, wish list, cities, trip months, nights, ratings, notes, landmarks, awards</td><td>This is the app</td><td>Until you remove it or delete your account</td></tr>
+<tr><td>Trip photos, up to 5 for each country</td><td>To show them in your log and to your friends. We make them smaller, and remove the place and camera details hidden in the file, before they are uploaded.</td><td>Until you remove them or delete your account</td></tr>
+<tr><td>Friends: requests, friends, hearts on trips, people you blocked, private nicknames</td><td>To run the friends part</td><td>Until you undo it or delete your account</td></tr>
+<tr><td>Games against friends: questions, answers and scores</td><td>To play by turns and show who won</td><td>Games still going are deleted with your account. A finished game stays for the other player, without your account on it.</td></tr>
+<tr><td>Settings, such as sound and theme</td><td>To keep them the same on every phone</td><td>Until you delete your account</td></tr></table></div><p><b>Reports.</b> If you report someone, we store their name, their handle if they are your friend, the reason and anything you write. We do not store who sent the report. We delete reports after 6 months. To stop floods of reports we count them for each sender and day, using a scrambled mark made from the internet address. The mark cannot be turned back into the address, and we delete it the next day.</p>
+<p><b>Technical records.</b> The companies that run our servers log the internet address, the time and the kind of phone or browser of each visit, to keep the service running and safe. They keep those logs for a limited time.</p>
+
+<h2>What we do not do</h2><ul>
+<li>No ads and no advertising id.</li>
+<li>No analytics or tracking tools, and no cookies for tracking.</li>
+<li>No selling or renting of your data, and no sharing of it for ads.</li>
+<li>No access to your contacts or your exact location. The app reads only the photos you pick.</li>
+<li>No decisions about you made by a computer alone.</li></ul>
+
+<h2>Who can see what</h2><p><b>Friends you accept</b> see your name, handle, profile, pretend passport, countries, landmarks, awards, trips with their dates, ratings and notes, your photos, and your game scores. They do not see your email address, your wish list or the nicknames you gave others.</p>
+<p><b>Other people</b> can only find your name and handle, and only by typing your exact handle. If you remove or block a friend, they stop seeing your log. They may still have things they saved before.</p>
+
+<h2>Companies that help us</h2><p>We share data only with the companies that make the app work, only as far as they need it:</p>
+<div class="table"><table>
+<tr><th>Who</th><th>What for</th><th>More</th></tr>
+<tr><td>Supabase, in the United States</td><td>Keeps the accounts, travel logs and photos, and sends the email that confirms your address</td><td><a href="https://supabase.com/privacy">Policy</a></td></tr>
+<tr><td>Google</td><td>Signs you in, if you choose Google</td><td><a href="https://policies.google.com/privacy">Policy</a></td></tr>
+<tr><td>GitHub</td><td>Serves the website and our contact page. It sees your internet address.</td><td><a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">Policy</a></td></tr></table></div><p>We may also hand over data if the law demands it, or if it is needed to protect someone from serious harm. If the app ever moves to a new owner, this policy keeps protecting your data, and we will tell you here first.</p>
+
+<h2>Google sign-in</h2><p>If you sign in with Google, we receive your name, email address, profile picture link and Google account number. We use them only to log you in and set up your profile. We do not get your Google password, and we do not see your mail, contacts or files. Our use of this data follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use rules.</p>
+
+<h2>What stays on your phone</h2><p>A copy of your travel log, your settings and your login, so the app opens fast. As a guest, everything stays on your phone only. This is needed for the app to work and is not used to track you. You can erase it by clearing the website data in your browser, or by removing the app.</p>
+
+<h2>Deleting your account</h2><p>You can delete your account in the app at any time. <a href="./support.html#delete">These are the steps.</a> This erases your profile, travel log, photos, friends, blocks, hearts and the games still going from our server right away.</p>
+<p>Your login is shared with Saap Seedhi and Imposter. Deleting your Safarpolis account does not touch your accounts there. The login itself, with your email address, is deleted together with the last of the three accounts. Until then we keep the time you deleted Safarpolis, so that an old phone cannot bring the log back. A finished game stays for the other player without your account on it.</p>
+<p>Our server company may hold copies in backups for a limited time after that. They are overwritten and not used for anything else.</p>
+
+<h2>Your rights</h2><p>You can change your data in the app, and export a copy from <b>Settings</b>, <b>Your data</b>. Wherever you live, you can also ask us for a copy of your data, to correct it, to delete it, to limit its use, or to stop using it. We answer within 30 days, free of charge, and treat you no differently for asking. We may ask you to show that the account is yours.</p>
+<p>If you live in the European Economic Area, the United Kingdom or Switzerland: we use your data to give you the app you asked for (contract), to keep it safe and prevent abuse (legitimate interest), and with your permission for the optional parts of your profile and your photos (consent, which you can take back at any time). You can also complain to the data protection office in your country.</p>
+<p>If you live in California or another US state with a privacy law: we do not sell your personal information or share it for advertising, and we do not use sensitive information for anything but running the app.</p>
+
+<h2>Where your data is</h2><p>Our server is in Oregon, United States. If you live elsewhere, your data is sent there. The companies above use standard contract clauses or similar safeguards approved for such transfers, as their policies describe.</p>
+
+<h2>How we protect it</h2><p>Everything is sent encrypted. The database only gives each person their own data and what friends chose to share. Photos are in a private store, and links to them stop working after a while. No system is perfectly safe. If something goes wrong that puts you at risk, we will tell you and the authorities as the law requires.</p>
+
+<h2>Children</h2><p>Safarpolis is not for children under 13, or under the higher age your country sets for using online services without a parent. We do not knowingly keep data of younger children. If you think a child made an account, tell us and we will delete it.</p>
+
+<h2>Changes</h2><p>If we change this policy, we put the new version and its date here. If a change matters for your data, we also say so in the app before it takes effect.</p>
+
+<h2>Contact</h2><p>Write to us on <a href="https://github.com/bnaeem11373/wayfarer/issues">our contact page on GitHub</a>. That page is public, so give only your handle there and leave out private details. We then agree on a private way to talk.</p>
+<footer><a href="./privacy.html">Privacy</a> &middot; <a href="./terms.html">Terms</a> &middot; <a href="./support.html">Help and contact</a></footer>
+</main>
 </body>
 </html>
