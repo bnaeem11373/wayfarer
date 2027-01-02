@@ -15,9 +15,9 @@ export interface SplashDeps {
   prepare(): void;
 }
 
-const LENGTH = 2700, CALM_LENGTH = 700;
+const LENGTH = 2000, CALM_LENGTH = 700;
 /** When the plane leaves, passes the first and last letter, and is gone. In milliseconds. */
-const LEAVES = 300, FIRST = 820, LAST = 1470, GONE = 1880;
+const LEAVES = 120, FIRST = 520, LAST = 1060, GONE = 1400;
 const clamp = (v: number) => Math.min(1, Math.max(0, v));
 const out = (v: number) => 1 - (1 - clamp(v)) ** 3;
 
@@ -150,7 +150,7 @@ export function makeSplash({ React, useStore, themeOf, headingFont, prepare }: S
         g.globalCompositeOperation = 'source-over';
       };
       // A little different every time you open the app.
-      const falling = [250, 1050, 1700, 2150].map((at, i) => ({ at: at + Math.random() * 250, x: [0.5, 0.95, 0.35, 0.8][i] + Math.random() * 0.15, y: [0.04, 0.1, 0.03, 0.78][i] + Math.random() * 0.06, long: 90 + Math.random() * 60 }));
+      const falling = [150, 700, 1150, 1450].map((at, i) => ({ at: at + Math.random() * 250, x: [0.5, 0.95, 0.35, 0.8][i] + Math.random() * 0.15, y: [0.04, 0.1, 0.03, 0.78][i] + Math.random() * 0.06, long: 90 + Math.random() * 60 }));
 
       const drawSky = (ms: number, k: number, now: number) => {
         const c = paint.current, small = 1 / 10, bw = Math.max(1, Math.round(w * small)), bh = Math.max(1, Math.round(h * small));
@@ -202,7 +202,7 @@ export function makeSplash({ React, useStore, themeOf, headingFont, prepare }: S
       };
 
       const drawGlobe = (ms: number, k: number) => {
-        const c = paint.current, r = Math.min(w * 0.34, h * 0.2), show = out(k / 0.26), turn = calm ? 0.4 : k * Math.PI * 1.6, time = calm ? 1.6 : ms / 1000;
+        const c = paint.current, r = Math.min(w * 0.34, h * 0.2), show = out(k / 0.26), turn = calm ? 0.4 : (ms / 2700) * Math.PI * 1.6, time = calm ? 1.6 : ms / 1000;
         const on = (e: (typeof TRACKS)[number], a: number) => {
           const s = Math.sin(a), q = Math.cos(a), x = Math.sin(e.side) * q, o = Math.cos(e.climb), u = Math.sin(e.climb);
           return { x: (x * o - s * u) * r, y: -(x * u + s * o) * r, z: Math.cos(e.side) * q };
@@ -340,7 +340,7 @@ export function makeSplash({ React, useStore, themeOf, headingFont, prepare }: S
       <div onClick={onDone} style={{ height: '100%', position: 'relative', background: '#020308', cursor: 'pointer', overflow: 'hidden' }}>
         <canvas ref={sky} aria-hidden="true" style={layer} />
         <style>{`
-          .wf-splash-bar{transform-origin:left;animation:wfSplashLoad 2.5s ease-out forwards}
+          .wf-splash-bar{transform-origin:left;animation:wfSplashLoad 1.85s ease-out forwards}
           @keyframes wfSplashLoad{from{transform:scaleX(0)}to{transform:scaleX(1)}}
           @media (prefers-reduced-motion: reduce){.wf-splash-bar{animation:none}}
         `}</style>
